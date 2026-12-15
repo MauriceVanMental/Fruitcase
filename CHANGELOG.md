@@ -5,7 +5,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.1.0] - first public beta
+## [0.1.0] - 2026-12-15
 ### Added
 - Fruitcase Instrument and Fruitcase Effect as VST3 and CLAP plugins for Windows (64-bit).
 - Hosts the FL Studio plugins from your own FL Studio 20+ installation: 138 of FL Studio 2026's 141 load.
