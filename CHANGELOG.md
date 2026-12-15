@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Fruitcase. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - first public beta
+### Added
+- Fruitcase Instrument and Fruitcase Effect as VST3 and CLAP plugins for Windows (64-bit).
+- Hosts the FL Studio plugins from your own FL Studio 20+ installation: 138 of FL Studio 2026's 141 load.
+- FL plugin editor inside the DAW, FL preset browser, saving presets to FL's user preset folder.
+- FL parameters exposed as DAW-automatable parameters: 64 slots, each taken by an FL knob the first time it's
+  moved. Knob moves in the FL editor can be undone in the DAW.
+- Settings and the preset name saved with the DAW project. A project whose FL plugin is missing keeps
+  its settings unchanged.
+- Sustain pedal for FL generators. MIDI controllers (mod wheel, aftertouch, ...) reach the FL plugins that read
+  MIDI themselves (Fruity LSD, Pitcher, ...); for the others, map the controller to a Fruitcase parameter in the DAW.
+- Windows installer (unsigned).
+
+### Known limitations
+- A crashing FL plugin can crash the DAW.
+- FL Keys, FPC and Fruity DrumSynth Live don't play yet and are hidden.
+- In Ableton, several moves of the same knob in a row are undone together as one step.
+- Only knob-style FL parameters can be undone in the DAW. Edits that aren't parameters (envelope and
+  curve drawing, sample loads) are part of the plugin's saved state but not of the DAW's undo history.
+
+[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/MauriceVanMental/Fruitcase/releases/tag/v0.1.0

@@ -1,0 +1,188 @@
+diff --git a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+index 40d8a7473..5effd14a5 100644
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+@@ -822,6 +822,16 @@ private:
+ 
+ class JuceVST3Component;
+ 
++// Fruitcase patch: trace hooks for debugging host behaviour. Compiled only into trace builds
++// (cmake -DFRUITCASE_TRACE=ON); the function is defined in Fruitcase's src/plugin/Trace.cpp.
++#if FRUITCASE_TRACE
++void fruitcaseTrace (const void* instance, const char* what, int index, double value, int extra);
++int fruitcaseUndoVariant(); // experiment switch for how gestures end (bit 1 group edit, 2 setDirty, 4 values restart)
++ #define FRUITCASE_VST3_TRACE(...) fruitcaseTrace (__VA_ARGS__)
++#else
++ #define FRUITCASE_VST3_TRACE(...)
++#endif
++
+ static thread_local bool inParameterChangedCallback = false;
+ 
+ static void setValueAndNotifyIfChanged (AudioProcessorParameter& param, float newValue)
+@@ -1189,10 +1199,35 @@ public:
+    #endif
+ 
+     //==============================================================================
++   #if FRUITCASE_TRACE
++    tresult PLUGIN_API setParamNormalized (Vst::ParamID tag, Vst::ParamValue value) override
++    {
++        FRUITCASE_VST3_TRACE (getPluginInstance(), "host.setParamNormalized",
++                              audioProcessor != nullptr ? audioProcessor->findCacheIndexForParamID (tag) : -1,
++                              value, vst3IsPlaying ? 1 : 0);
++        return EditController::setParamNormalized (tag, value);
++    }
++
++    // Logged only when the value differs from the last one read for that parameter (hosts poll often).
++    Vst::ParamValue PLUGIN_API getParamNormalized (Vst::ParamID tag) override
++    {
++        const auto v = EditController::getParamNormalized (tag);
++        const int index = audioProcessor != nullptr ? audioProcessor->findCacheIndexForParamID (tag) : -1;
++        if (index >= 0 && index < (int) fruitcaseLastGet.size()
++            && fruitcaseLastGet[(size_t) index].exchange (v + 1.0) != v + 1.0) // stored +1: 0 means never read
++            FRUITCASE_VST3_TRACE (getPluginInstance(), "host.getParamNormalized", index, v,
++                                  MessageManager::getInstance()->isThisTheMessageThread() ? 0 : 1);
++        return v;
++    }
++
++    std::array<std::atomic<double>, 256> fruitcaseLastGet {};
++   #endif
++
+     tresult PLUGIN_API setComponentState (IBStream*) override
+     {
+         // As an IEditController member, the host should only call this from the message thread.
+         assertHostMessageThread();
++        FRUITCASE_VST3_TRACE (getPluginInstance(), "host.setComponentState", -1, 0.0, 0);
+ 
+         auto restartFlags = toUnderlyingType (Vst::kParamValuesChanged);
+ 
+@@ -1221,6 +1242,7 @@ public:
+             }
+         }
+ 
++        FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.restartComponent(setComponentState)", -1, 0.0, (int) restartFlags);
+         if (auto* handler = getComponentHandler())
+             handler->restartComponent (restartFlags);
+ 
+@@ -1457,29 +1479,59 @@ public:
+     //==============================================================================
+     void beginGesture (Vst::ParamID vstParamId)
+     {
+-        if (! inSetState && MessageManager::getInstance()->isThisTheMessageThread())
++        const bool send = ! inSetState && MessageManager::getInstance()->isThisTheMessageThread();
++        FRUITCASE_VST3_TRACE (getPluginInstance(), send ? "ctl.beginEdit" : "ctl.beginEdit(skipped)",
++                              audioProcessor->findCacheIndexForParamID (vstParamId), 0.0, inSetState ? 1 : 0);
++        if (send)
++        {
++           #if FRUITCASE_TRACE
++            if ((fruitcaseUndoVariant() & 1) != 0) { FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.startGroupEdit", -1, 0.0, 0); startGroupEdit(); }
++           #endif
+             beginEdit (vstParamId);
++        }
+     }
+ 
+     void endGesture (Vst::ParamID vstParamId)
+     {
+-        if (! inSetState && MessageManager::getInstance()->isThisTheMessageThread())
++        const bool send = ! inSetState && MessageManager::getInstance()->isThisTheMessageThread();
++        FRUITCASE_VST3_TRACE (getPluginInstance(), send ? "ctl.endEdit" : "ctl.endEdit(skipped)",
++                              audioProcessor->findCacheIndexForParamID (vstParamId), 0.0, inSetState ? 1 : 0);
++        if (send)
++        {
+             endEdit (vstParamId);
++           #if FRUITCASE_TRACE
++            const auto variant = fruitcaseUndoVariant();
++            if ((variant & 1) != 0) { FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.finishGroupEdit", -1, 0.0, 0); finishGroupEdit(); }
++            if ((variant & 2) != 0) { FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.setDirty", -1, 0.0, 1); setDirty (true); }
++            if ((variant & 4) != 0)
++                if (auto* handler = getComponentHandler())
++                {
++                    FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.restartComponent(variant)", -1, 0.0, Vst::kParamValuesChanged);
++                    handler->restartComponent (Vst::kParamValuesChanged);
++                }
++           #endif
++        }
+     }
+ 
+     void paramChanged (Steinberg::int32 parameterIndex, Vst::ParamID vstParamId, double newValue)
+     {
+         if (inParameterChangedCallback || inSetState)
++        {
++            FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.paramChanged(suppressed)", parameterIndex, newValue,
++                                  (inParameterChangedCallback ? 1 : 0) | (inSetState ? 2 : 0));
+             return;
++        }
+ 
+         if (MessageManager::getInstance()->isThisTheMessageThread())
+         {
++            FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.performEdit", parameterIndex, newValue, 0);
+             // NB: Cubase has problems if performEdit is called without setParamNormalized
+             EditController::setParamNormalized (vstParamId, newValue);
+             performEdit (vstParamId, newValue);
+         }
+         else
+         {
++            FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.paramChanged(offMessageThread)", parameterIndex, newValue, 0);
+             audioProcessor->setParameterValue (parameterIndex, (float) newValue);
+         }
+     }
+@@ -1563,6 +1615,7 @@ public:
+         if (inSetupProcessing)
+             flags &= Vst::kLatencyChanged;
+ 
++        FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.audioProcessorChanged", -1, 0.0, (int) flags);
+         componentRestarter.restart (flags);
+     }
+ 
+@@ -1625,6 +1678,7 @@ private:
+ 
+         flags &= ~pluginShouldBeMarkedDirtyFlag;
+ 
++        FRUITCASE_VST3_TRACE (getPluginInstance(), "ctl.restartComponent", -1, 0.0, (int) flags);
+         if (auto* handler = componentHandler.get())
+             handler->restartComponent (flags);
+     }
+@@ -2915,6 +2969,7 @@ public:
+         // The VST3 spec requires that this function is called from the UI thread.
+         // If this assertion fires, your host is misbehaving!
+         assertHostMessageThread();
++        FRUITCASE_VST3_TRACE (pluginInstance, "host.setState", -1, 0.0, 0);
+ 
+         if (state == nullptr)
+             return kInvalidArgument;
+@@ -2964,6 +3019,7 @@ public:
+ 
+         MemoryBlock mem;
+         getStateInformation (mem);
++        FRUITCASE_VST3_TRACE (pluginInstance, "host.getState", -1, 0.0, (int) mem.getSize());
+ 
+         if (mem.isEmpty())
+             return kResultFalse;
+@@ -3469,6 +3525,7 @@ public:
+ 
+     tresult PLUGIN_API setProcessing (TBool state) override
+     {
++        FRUITCASE_VST3_TRACE (pluginInstance, "host.setProcessing", -1, 0.0, state ? 1 : 0);
+         if (! state)
+             getPluginInstance().reset();
+ 
+@@ -3530,7 +3587,11 @@ public:
+                 if (const auto change = getPointFromQueue (paramQueue, numPoints - 1))
+                 {
+                     if (auto* param = comPluginInstance->getParamForVSTParamID (vstParamID))
++                    {
++                        FRUITCASE_VST3_TRACE (pluginInstance, "host.processParamChange",
++                                              comPluginInstance->findCacheIndexForParamID (vstParamID), change->value, (int) numPoints);
+                         setValueAndNotifyIfChanged (*param, (float) change->value);
++                    }
+                 }
+             }
+         }
+@@ -3614,6 +3675,8 @@ public:
+             comPluginInstance->forAllChangedParameters ([&] (Vst::ParamID paramID, float value)
+                                                         {
+                                                             Steinberg::int32 queueIndex = 0;
++                                                            FRUITCASE_VST3_TRACE (pluginInstance, "cmp.outputParamChange",
++                                                                                  comPluginInstance->findCacheIndexForParamID (paramID), value, 0);
+ 
+                                                             if (auto* queue = changes->addParameterData (paramID, queueIndex))
+                                                             {

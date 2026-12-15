@@ -1,0 +1,25 @@
+diff --git a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+index 40d8a7473..388b9b98a 100644
+--- a/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
++++ b/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.cpp
+@@ -1508,8 +1508,20 @@ public:
+         {
+             for (int32 i = 0; i < parameters.getParameterCount(); ++i)
+                 if (auto* param = dynamic_cast<Param*> (parameters.getParameterByIndex (i)))
++                {
+                     if (param->updateParameterInfo())
+                         flags |= Vst::kParamTitlesChanged;
++
++                    // Fruitcase patch: values set with setValue() (preset load, plugin swap) must reach the
++                    // host's copy too, without performEdit (which would make undo/automation entries).
++                    const auto id = param->getInfo().id;
++                    if (auto* p = audioProcessor->getParamForVSTParamID (id))
++                        if (! approximatelyEqual (EditController::getParamNormalized (id), (double) p->getValue()))
++                        {
++                            EditController::setParamNormalized (id, (double) p->getValue());
++                            flags |= Vst::kParamValuesChanged;
++                        }
++                }
+         }
+ 
+         if (auto* pluginInstance = getPluginInstance())

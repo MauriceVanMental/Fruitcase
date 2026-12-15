@@ -1,0 +1,127 @@
+# Fruitcase CI. Nothing here needs FL Studio: both ctest suites (state, flhost) use only fixtures and a
+# fake FL folder they create themselves. flprobe is built but never run.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: "Also run the macOS compile job (costs 10x the minutes)"
+        type: boolean
+        default: true
+      macos_plugins:
+        description: "macOS: also build the plugin targets (fetches JUCE)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (MSVC x64, Ninja, Release)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same toolchain as tools\build.cmd: vcvars64 from the latest Visual Studio.
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Ensure Ninja
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y --no-progress }
+          cmake --version
+          ninja --version
+
+      # Sources FetchContent downloads at configure time (fpsdk headers, JUCE, clap-juce-extensions).
+      # All pins live in CMakeLists.txt, so its hash is the key.
+      - name: Cache fetched dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps/fl_sdk-src
+            build/_deps/juce-src
+            build/_deps/clap_juce_extensions-src
+          key: deps-${{ runner.os }}-plugins-${{ hashFiles('CMakeLists.txt') }}
+
+      # On a cache hit, point FetchContent at the restored sources so it downloads nothing.
+      - name: Configure
+        shell: pwsh
+        run: |
+          $ws = $env:GITHUB_WORKSPACE -replace '\\', '/'
+          $extra = @()
+          foreach ($d in 'fl_sdk', 'juce', 'clap_juce_extensions') {
+            $src = "$ws/build/_deps/$d-src"
+            if (Test-Path $src) { $extra += "-DFETCHCONTENT_SOURCE_DIR_$($d.ToUpper())=$src" }
+          }
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release @extra
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build (plugins, state tests, flprobe)
+        run: cmake --build build
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-logs
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            build/Testing/Temporary/LastTest.log
+
+  # macOS: compile check only (FL plugins don't exist there; flhost uses the stub).
+  # Started by hand (Actions → CI → Run workflow).
+  macos:
+    name: macOS (compile only)
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      PLUGINS: ${{ inputs.macos_plugins && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache fetched dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps/fl_sdk-src
+            build/_deps/juce-src
+            build/_deps/clap_juce_extensions-src
+          key: deps-${{ runner.os }}-plugins${{ env.PLUGINS }}-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: |
+          args=()
+          for d in fl_sdk juce clap_juce_extensions; do
+            src="$GITHUB_WORKSPACE/build/_deps/$d-src"
+            if [ -d "$src" ]; then args+=("-DFETCHCONTENT_SOURCE_DIR_$(echo "$d" | tr a-z A-Z)=$src"); fi
+          done
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFRUITCASE_BUILD_PLUGINS=$PLUGINS "${args[@]}"
+
+      - name: Build state library and tests
+        run: cmake --build build --parallel --target state_tests flhost_tests
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Build plugins
+        if: env.PLUGINS == 'ON'
+        run: cmake --build build --parallel

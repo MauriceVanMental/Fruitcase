@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work, sounds wrong or crashes
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: FL plugin
+      placeholder: e.g. Sytrus, Fruity Reeverb 2
+    validations:
+      required: true
+  - type: input
+    id: daw
+    attributes:
+      label: DAW and version
+      placeholder: e.g. Ableton Live 12.1
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Plugin format
+      options: [VST3, CLAP]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Fruitcase and FL Studio versions
+      placeholder: e.g. Fruitcase 0.1.0, FL Studio 2026
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: e.g. Windows 11 24H2

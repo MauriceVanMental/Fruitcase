@@ -1,0 +1,15 @@
+build/
+out/
+cmake-build-*/
+.vs/
+.vscode/
+.idea/
+*.user
+.DS_Store
+__pycache__/
+dist/
+
+# Private dev workspace (its own private repo, Fruitcase-dev)
+CLAUDE.md
+CLAUDE.local.md
+.claude/

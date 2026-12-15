@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Plugin scanning against a fake FL install: the hidden list and missing plugins. No FL Studio needed.
+#include "flhost/FlInstall.h"
+
+#include <cstdio>
+#include <fstream>
+
+namespace fs = std::filesystem;
+using namespace fruitcase::flhost;
+
+static int failures = 0;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } \
+    } while (0)
+
+static void addPlugin (const fs::path& root, const char* kind, const char* name)
+{
+    const auto dir = root / "Plugins" / "Fruity" / kind / name;
+    fs::create_directories (dir);
+    std::ofstream (dir / (std::string (name) + "_x64.dll")) << "x";
+}
+
+static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const char* id)
+{
+    for (auto& e : v) if (e.id == id) return &e;
+    return nullptr;
+}
+
+int main()
+{
+    const auto root = fs::temp_directory_path() / "fruitcase_flhost_tests";
+    std::error_code ec;
+    fs::remove_all (root, ec);
+    addPlugin (root, "Generators", "Sytrus");
+    addPlugin (root, "Generators", "FL Keys");
+    addPlugin (root, "Generators", "FPC");
+    addPlugin (root, "Generators", "Fruity DrumSynth Live");
+    addPlugin (root, "Generators", "FL Studio Mobile");
+    addPlugin (root, "Effects", "Fruity Reeverb 2");
+
+    const auto all = scanPlugins (root);
+    CHECK (all.size() == 6);
+
+    // Normal plugins: shown and restorable.
+    for (auto id : { "Sytrus", "Fruity Reeverb 2" })
+        if (auto e = find (all, id)) { CHECK (e->unsupportedReason.empty()); CHECK (e->restorable); }
+        else CHECK (! "plugin missing from scan");
+
+    // Silent plugins: hidden from the picker, but a saved project still restores them.
+    for (auto id : { "FL Keys", "FPC", "Fruity DrumSynth Live" })
+        if (auto e = find (all, id)) { CHECK (! e->unsupportedReason.empty()); CHECK (e->restorable); }
+        else CHECK (! "plugin missing from scan");
+
+    // Mobile: hidden and never loaded.
+    if (auto e = find (all, "FL Studio Mobile")) { CHECK (! e->unsupportedReason.empty()); CHECK (! e->restorable); }
+    else CHECK (! "plugin missing from scan");
+
+    // Resolving a saved state: by id (any case), by relative path, or not at all.
+    CHECK (resolvePlugin (all, "sytrus", {}).has_value());
+    CHECK (resolvePlugin (all, "Renamed", "Plugins/Fruity/Generators/Sytrus/Sytrus_x64.dll").has_value());
+    CHECK (! resolvePlugin (all, "Harmor", "Plugins/Fruity/Generators/Harmor/Harmor_x64.dll").has_value());
+    CHECK (! resolvePlugin ({}, "Sytrus", {}).has_value()); // FL Studio not found at all
+
+    // FL's default for a new FLEX: only FLEX, and only when the file exists.
+    FlPluginEntry flex; flex.id = "FLEX"; flex.generator = true;
+    CHECK (! newInstancePreset (root, flex).has_value());
+    fs::create_directories (root / "Data" / "System");
+    std::ofstream (root / "Data" / "System" / "FLEX.fst") << "x";
+    std::ofstream (root / "Data" / "System" / "Sytrus.fst") << "x";
+    CHECK (newInstancePreset (root, flex) == root / "Data" / "System" / "FLEX.fst");
+    if (auto e = find (all, "Sytrus")) CHECK (! newInstancePreset (root, *e).has_value());
+
+    // Save dialog folders: created up front, removed again when nothing was saved into them.
+    const auto presetDir = root / "Docs" / "Plugin presets" / "Generators" / "Sytrus";
+    fs::create_directories (root / "Docs");
+    auto made = createFolders (presetDir);
+    CHECK (fs::is_directory (presetDir));
+    CHECK (made.size() == 3 && made.front() == root / "Docs" / "Plugin presets" && made.back() == presetDir);
+    CHECK (createFolders (presetDir).empty()); // already there
+    removeFoldersIfEmpty (made);               // cancelled: all three go, the existing parent stays
+    CHECK (! fs::exists (root / "Docs" / "Plugin presets") && fs::is_directory (root / "Docs"));
+    made = createFolders (presetDir);
+    std::ofstream (presetDir / "Mine.fst") << "x";
+    removeFoldersIfEmpty (made);               // saved: everything stays
+    CHECK (fs::exists (presetDir / "Mine.fst"));
+    fs::remove (presetDir / "Mine.fst");
+    std::ofstream (root / "Docs" / "Plugin presets" / "other.txt") << "x";
+    removeFoldersIfEmpty (made);               // only the empty inner folders go
+    CHECK (! fs::exists (root / "Docs" / "Plugin presets" / "Generators") && fs::exists (root / "Docs" / "Plugin presets"));
+
+    // Parameter names without FL's hint-bar markup (real names from FL 2026 plugins).
+    CHECK (displayParamName ("^b^aLow cut") == "Low cut");
+    CHECK (displayParamName ("^aType") == "Type");
+    CHECK (displayParamName ("^d^aHold visualization") == "Hold visualization");
+    CHECK (displayParamName ("^b^a^^Space ^Play / pause") == "Play / pause");
+    CHECK (displayParamName ("^b^a^^M^Mute audio") == "Mute audio");
+    CHECK (displayParamName ("^b^a^^(shift-click for I + II) ^Mode") == "Mode");
+    CHECK (displayParamName ("Main - Master level") == "Main - Master level");
+    CHECK (displayParamName ("LFO1->DCO1 Amount ") == "LFO1->DCO1 Amount");
+    CHECK (displayParamName ("^b^a") == "");
+    CHECK (displayParamName ("^^unclosed") == "^^unclosed");
+
+    fs::remove_all (root, ec);
+    std::printf (failures == 0 ? "all flhost tests passed\n" : "%d failure(s)\n", failures);
+    return failures == 0 ? 0 : 1;
+}

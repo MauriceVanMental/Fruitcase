@@ -1,0 +1,3 @@
+*.flbr binary
+* text=auto
+*.patch -text

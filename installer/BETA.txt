@@ -1,0 +1,24 @@
+Fruitcase beta
+
+Fruitcase lets you use the FL Studio plugins installed on this computer (Sytrus, Harmor, Fruity
+effects, ...) in any DAW, as VST3 or CLAP plugins.
+
+Please read before installing:
+
+* This is a beta. Expect bugs, and keep backups of important projects.
+
+* FL plugins run inside your DAW's process. If an FL plugin crashes, it can take the whole DAW down
+  with it. Save often.
+
+* Fruitcase needs FL Studio 20 or newer installed on this computer. It ships no FL Studio files and
+  never bypasses Image-Line's licensing: plugins run in the same licensed or demo mode as in your
+  own FL Studio.
+
+* Close your DAW before installing. Afterwards, rescan plugins in your DAW and look for
+  "Fruitcase Instrument" and "Fruitcase Effect".
+
+* The plugins are installed to the standard system folders:
+    VST3: C:\Program Files\Common Files\VST3
+    CLAP: C:\Program Files\Common Files\CLAP
+
+Fruitcase is not affiliated with or endorsed by Image-Line. FL Studio is a trademark of Image-Line.
