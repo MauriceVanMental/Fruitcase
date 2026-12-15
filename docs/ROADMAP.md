@@ -3,7 +3,6 @@
 What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG.md) for what has shipped.
 
 ## Next
-* **v0.1.0 beta release** with the Windows installer.
 * **FL Keys, FPC and Fruity DrumSynth Live**: they load but don't play notes yet, so they're hidden for now.
 * **Crash protection**: run FL plugins in a separate process, so a crashing plugin can't take the DAW down.
   The track would go silent and offer a Reload button instead.
@@ -15,6 +14,7 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 * AAX for Pro Tools (needs Avid signing).
 
 ## Done
+* **v0.1.0**, the first public beta (2026-12-15).
 * VST3 and CLAP plugins: Fruitcase Instrument and Fruitcase Effect.
 * 138 of FL Studio 2026's 141 plugins load, play and save their state with the DAW project.
 * FL presets: browse, and save into FL's own user preset folder.
