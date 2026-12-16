@@ -15,11 +15,17 @@ static int failures = 0;
         if (! (cond)) { std::printf ("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); ++failures; } \
     } while (0)
 
+#if defined(_WIN32)
+#define PLUGIN_EXT ".dll"
+#else
+#define PLUGIN_EXT ".dylib"
+#endif
+
 static void addPlugin (const fs::path& root, const char* kind, const char* name)
 {
     const auto dir = root / "Plugins" / "Fruity" / kind / name;
     fs::create_directories (dir);
-    std::ofstream (dir / (std::string (name) + "_x64.dll")) << "x";
+    std::ofstream (dir / (std::string (name) + "_x64" PLUGIN_EXT)) << "x";
 }
 
 static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const char* id)
@@ -59,8 +65,8 @@ int main()
 
     // Resolving a saved state: by id (any case), by relative path, or not at all.
     CHECK (resolvePlugin (all, "sytrus", {}).has_value());
-    CHECK (resolvePlugin (all, "Renamed", "Plugins/Fruity/Generators/Sytrus/Sytrus_x64.dll").has_value());
-    CHECK (! resolvePlugin (all, "Harmor", "Plugins/Fruity/Generators/Harmor/Harmor_x64.dll").has_value());
+    CHECK (resolvePlugin (all, "Renamed", "Plugins/Fruity/Generators/Sytrus/Sytrus_x64" PLUGIN_EXT).has_value());
+    CHECK (! resolvePlugin (all, "Harmor", "Plugins/Fruity/Generators/Harmor/Harmor_x64" PLUGIN_EXT).has_value());
     CHECK (! resolvePlugin ({}, "Sytrus", {}).has_value()); // FL Studio not found at all
 
     // FL's default for a new FLEX: only FLEX, and only when the file exists.
