@@ -16,7 +16,7 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 ## Done
 * **v0.1.0**, the first public beta (2026-12-15).
 * VST3 and CLAP plugins: Fruitcase Instrument and Fruitcase Effect.
-* 138 of FL Studio 2026's 141 plugins load, play and save their state with the DAW project.
+* 138 of FL Studio 2026's 141 plugins load and save their state with the DAW project (three of them don't play notes yet, see above).
 * FL presets: browse, and save into FL's own user preset folder.
 * DAW parameters and automation for FL knobs, with undo.
 * Sustain pedal, and MIDI controllers for FL plugins that read MIDI.

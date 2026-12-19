@@ -9,7 +9,7 @@ cmake-build-*/
 __pycache__/
 dist/
 
-# Private dev workspace (its own private repo, Fruitcase-dev)
+# Local workspace files
 CLAUDE.md
 CLAUDE.local.md
 .claude/

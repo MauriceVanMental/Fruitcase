@@ -7,6 +7,8 @@
 Use the FL Studio plugins installed on your computer (Sytrus, Harmor, FLEX, the Fruity effects, …) in any
 DAW, as VST3 or CLAP plugins.
 
+![Harmor and Gross Beat running in Ableton Live 12 through Fruitcase](docs/images/ableton.png)
+
 * **Fruitcase Instrument** hosts an FL generator.
 * **Fruitcase Effect** hosts an FL effect.
 
@@ -15,7 +17,7 @@ each plugin runs in the same licensed or demo mode as in FL Studio.
 
 ## Requirements
 * Windows 10 or 11, 64-bit
-* FL Studio 20 or newer, installed on the same computer
+* FL Studio, installed on the same computer. Tested with FL Studio 2026; older versions (20 and up) may work
 * A DAW that loads VST3 or CLAP plugins
 
 ## Install

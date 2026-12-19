@@ -120,6 +120,6 @@ begin
   if not FlStudioInstalled then
     Result := SuppressibleMsgBox(
       'FL Studio was not found on this computer.' + #13#10 + #13#10 +
-      'Fruitcase needs FL Studio 20 or newer installed; it ships no FL Studio plugins of its own. ' +
+      'Fruitcase needs FL Studio installed (tested with FL Studio 2026); it ships no FL Studio plugins of its own. ' +
       'Continue anyway?', mbConfirmation, MB_YESNO, IDYES) = IDYES;
 end;

@@ -8,7 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [0.1.0] - 2026-12-15
 ### Added
 - Fruitcase Instrument and Fruitcase Effect as VST3 and CLAP plugins for Windows (64-bit).
-- Hosts the FL Studio plugins from your own FL Studio 20+ installation: 138 of FL Studio 2026's 141 load.
+- Hosts the FL Studio plugins from your own FL Studio installation: 138 of FL Studio 2026's 141 load. Older FL
+  versions (20 and up) may work but haven't been tested.
 - FL plugin editor inside the DAW, FL preset browser, saving presets to FL's user preset folder.
 - FL parameters exposed as DAW-automatable parameters: 64 slots, each taken by an FL knob the first time it's
   moved. Knob moves in the FL editor can be undone in the DAW.

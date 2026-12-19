@@ -10,7 +10,8 @@ Please read before installing:
 * FL plugins run inside your DAW's process. If an FL plugin crashes, it can take the whole DAW down
   with it. Save often.
 
-* Fruitcase needs FL Studio 20 or newer installed on this computer. It ships no FL Studio files and
+* Fruitcase needs FL Studio installed on this computer. It is tested with FL Studio 2026; older
+  versions (20 and up) may work. It ships no FL Studio files and
   never bypasses Image-Line's licensing: plugins run in the same licensed or demo mode as in your
   own FL Studio.
 

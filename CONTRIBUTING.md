@@ -12,7 +12,7 @@ agree on the approach.
 
 ## Build
 Requirements: Visual Studio 2022 Build Tools (C++ workload), CMake 3.22+, Ninja, Git. To test the result
-you need FL Studio 20 or newer installed.
+you need FL Studio installed (tested with FL Studio 2026; 20 and up may work).
 
 ```
 tools\build.cmd             configure, build Release into build\, run the tests
