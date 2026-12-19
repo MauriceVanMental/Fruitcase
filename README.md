@@ -38,7 +38,7 @@ Fruitcase from Windows Settings → Apps.
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.
 
-## Status (2026-12-15)
+## Status (2026-12-19)
 Beta: v0.1.0 is the first public release. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
 
