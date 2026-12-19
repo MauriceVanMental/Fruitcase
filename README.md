@@ -12,8 +12,8 @@ DAW, as VST3 or CLAP plugins.
 * **Fruitcase Instrument** hosts an FL generator.
 * **Fruitcase Effect** hosts an FL effect.
 
-Fruitcase uses your own FL Studio installation. It ships no Image-Line files and never bypasses licensing:
-each plugin runs in the same licensed or demo mode as in FL Studio.
+Fruitcase uses your own FL Studio installation. It ships no Image-Line files and never
+patches or fakes a plugin's licence checks.
 
 ## Requirements
 * Windows 10 or 11, 64-bit

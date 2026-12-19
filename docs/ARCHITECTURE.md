@@ -15,9 +15,9 @@ inside any DAW, as standard plugins. It comes in two products built from one cod
 2. **Any device FL plugins exist on**: Windows x64, Windows ARM64 (if Image-Line ships ARM64 builds),
    and macOS (Apple Silicon and Intel). Linux, iOS and Android can't be supported, because Image-Line
    ships no native plugin binaries for them.
-3. **No licence circumvention.** Fruitcase only loads plugins from the user's own installed and licensed
+3. **No licence circumvention.** Fruitcase only loads plugins from the user's own installed
    FL Studio. It never patches, spoofs or bypasses registration or demo checks. If a hosted plugin
-   reports demo or unlicensed mode, Fruitcase shows that, and the plugin behaves exactly as it would in FL Studio.
+   reports demo or unlicensed mode, Fruitcase shows that.
 4. **Portable projects**: a project saved on Windows must reopen on macOS, and the reverse,
    whenever the same FL plugin is installed there.
 5. **Backward compatibility**: read the FLBR v2 state written by the first Fruitcase build (see "State format").
