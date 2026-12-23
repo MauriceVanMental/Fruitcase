@@ -99,6 +99,25 @@ int main()
         CHECK (newInstancePreset (root, *e) == dir / "Default.fst");
     }
 
+    // Presets in a plugin's own format are listed too, but only for that plugin.
+    {
+        FlPluginEntry gms; gms.id = "GMS"; gms.generator = true;
+        const auto gens = root / "Data" / "Patches" / "Plugin presets" / "Generators";
+        fs::create_directories (gens / "GMS" / "Basses");
+        std::ofstream (gens / "GMS" / "Basses" / "Test Deep.gmsynth") << "x";
+        std::ofstream (gens / "GMS" / "Test Plain.fst") << "x";
+        std::ofstream (gens / "GMS" / "Test Other.tbio") << "x";
+        int native = 0, fst = 0, other = 0;
+        for (const auto& p : listPresets (root, gms))
+        {
+            if (p.user) continue; // whatever is in this computer's Documents
+            if (p.name == "Test Deep") { ++native; CHECK (p.native && p.category == "Basses"); }
+            else if (p.name == "Test Plain") { ++fst; CHECK (! p.native); }
+            else ++other;
+        }
+        CHECK (native == 1 && fst == 1 && other == 0);
+    }
+
     // Save dialog folders: created up front, removed again when nothing was saved into them.
     const auto presetDir = root / "Docs" / "Plugin presets" / "Generators" / "Sytrus";
     fs::create_directories (root / "Docs");

@@ -391,15 +391,16 @@ bool wildMatch (const char* p, const char* s) // case-insensitive '*' and '?'
 // `callback` is a plugin object whose vtable slot 0 is
 // OnFile (this, void* reserved, const char* name, const char* folder, int attr, double time, void*);
 // the plugin opens folder + name. Called once per matching file, sorted by name.
-void enumFiles (void*, intptr_t id, const char* sub, const char* mask, intptr_t attrMask, void* cb, intptr_t a7, intptr_t flags)
+void enumFiles (void*, intptr_t id, const char* sub, const char* mask, intptr_t attrMask, void* cb, int a7, int flags)
 {
+    // a7 and flags are 32-bit: the upper half of their stack slots is leftover junk.
     const std::size_t subLen = safeStrLen (sub), maskLen = safeStrLen (mask);
     if (subLen == (std::size_t) -1 || maskLen == (std::size_t) -1) return;
     const std::string s (sub ? sub : "", subLen), m (maskLen ? std::string (mask, maskLen) : std::string ("*"));
     char hex[24];
     std::snprintf (hex, sizeof hex, "%llx", (unsigned long long) id);
     if (logFn) logFn (std::string ("path manager: EnumFiles id=0x") + hex + " sub='" + s + "' mask='" + m + "' attr="
-                      + std::to_string ((int) attrMask) + " " + std::to_string ((int) a7) + " flags=" + std::to_string ((int) flags));
+                      + std::to_string ((int) attrMask) + " " + std::to_string (a7) + " flags=" + std::to_string (flags));
     if (cb == nullptr || basePath.empty()) return;
 
     char dir[1024] {};
@@ -1035,6 +1036,7 @@ public:
 
     void loadFile (const std::string& path) override
     {
+        allNotesOff();
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_LoadFile, 0, (intptr_t) path.c_str()));
     }
 

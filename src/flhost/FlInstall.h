@@ -27,14 +27,16 @@ std::vector<FlPluginEntry> scanPlugins (const std::filesystem::path& flInstall);
 
 struct PresetEntry
 {
-    std::string name;            // file name without .fst
+    std::string name;            // file name without extension
     std::string category;        // subfolder path ("" for top level), '/'-separated
     std::filesystem::path file;
     bool user = false;           // from the user's Documents presets
+    bool native = false;         // the plugin's own format: load with HostedPlugin::loadFile, not as an .fst
 };
 
 // Factory presets (<FL>/Data/Patches/Plugin presets/<Generators|Effects>/<id>) plus the user's own
-// (Documents/Image-Line/FL Studio/Presets/Plugin presets/...), sorted by category then name.
+// (Documents/Image-Line/FL Studio/Presets/Plugin presets/...), sorted by category then name. Lists .fst files, and
+// for GMS, MiniSynth, Morphine and Toxic Biohazard also their own format, which nearly all their presets are in.
 std::vector<PresetEntry> listPresets (const std::filesystem::path& flInstall, const FlPluginEntry& plugin);
 
 // Where FL keeps the user's own presets for this plugin, and where FL's "Save preset as" starts:

@@ -92,6 +92,7 @@ consequences:
   Bass and percussive Sytrus presets, at any place in the block).
 - **Path id `0x3f3` is the "Plugin presets" folder**, with e.g. `Generators\Morphine` as `extra`. Short form flag 1 = FL's
   factory presets, 0 = the user's, 2 = unknown (no answer). `EnumFiles` passes the same choice as `1 << flag`.
+  That argument is 32-bit: the upper half of its stack slot is junk, so read it as an `int`.
 - **Some plugins use the old `REC_FromMIDI` scale, 0..65536** (GMS, Morphine, Minisynth, Toxic Biohazard); 2^30 overflows
   to a negative value there, which is how the host recognises them. `flprobe --set-params` checks every parameter.
 - Diagnostics: `flprobe --note N` plays a chosen note; `FRUITCASE_TRACE=1` also logs the plugin's vtable offsets.
@@ -141,8 +142,13 @@ consequences:
   its factory `Default.fst`. Keys without a pad are refused (`FVH_Null`).
 - **Wasp and Wasp XT** have no 64-bit version. FL 2026 ships a placeholder DLL whose methods are all empty and whose
   editor says so. Hidden from the picker, `restorable`, so a project that has one still opens (the placeholder saves 0 bytes).
-- **GMS and Morphine** have presets in their own formats (`.gmsynth`, `.mrp`), chosen in the plugin's own menu.
-  `flprobe --load-file` loads one (`FPD_LoadFile`). Drumaxx starts with an empty kit and plays with a preset.
+- **GMS, Minisynth, Morphine and Toxic Biohazard** have presets in their own formats (`.gmsynth`, `.flms`, `.mrp`,
+  `.tbio`). Fruitcase lists them next to `.fst` files and loads them with `FPD_LoadFile` (`flprobe --load-file`).
+- **Demo versions of Sakura, Sawer, PoiZone, GMS, Morphine and Toxic Biohazard ignore a state that was saved in demo
+  mode**: whatever is restored, they come back with the same default sound (their DLLs hold the message "The preset was
+  saved when the plug-in was in DEMO."). It's the plugin's own licence limit, so Fruitcase doesn't work around it.
+  Factory `.fst` presets load normally. Kepler, Sytrus and Minisynth (not a demo) restore fine.
+- **Kepler** has no preset menu of its own (the arrow button opens options); its presets are `.fst` files. Drumaxx starts with an empty kit and plays with a preset.
 - **FLEX** loads, finds FL's factory packs and plays once a preset is chosen (see `0x415` and
   `FHD_GetProgPath` above). Packs downloaded from FLEX's store go to the private folder (not verified).
   Open: in flprobe, restoring `Data\System\FLEX.fst` plays (peak ~0.25) but stays silent when the editor

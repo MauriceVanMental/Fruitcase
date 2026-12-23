@@ -62,7 +62,7 @@ public:
     juce::String getLoadedId() const { return hostedEntry ? juce::String (hostedEntry->id) : juce::String(); }
     juce::String getStatusText() const;
 
-    // Presets of the loaded plugin (FL's .fst files).
+    // Presets of the loaded plugin (FL's .fst files, for some plugins also their own format).
     const std::vector<flhost::PresetEntry>& getPresets() const { return presets; }
     int getCurrentPreset() const { return currentPreset; }
     bool loadPreset (int index);

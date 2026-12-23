@@ -395,11 +395,15 @@ int main (int argc, char** argv)
         float* out[] = { l.data(), r.data() };
         for (int k = 0; k < std::min<int> (presetSteps, (int) presets.size()); ++k)
         {
-            std::ifstream f (presets[(size_t) k].file, std::ios::binary);
-            state::Bytes file { std::istreambuf_iterator<char> (f), {} };
-            auto p = state::readFst (file, &err);
-            if (! p) { std::printf ("  %s: %s\n", presets[(size_t) k].name.c_str(), err.c_str()); continue; }
-            plug->restoreState (p->pluginData);
+            if (presets[(size_t) k].native) plug->loadFile (presets[(size_t) k].file.string());
+            else
+            {
+                std::ifstream f (presets[(size_t) k].file, std::ios::binary);
+                state::Bytes file { std::istreambuf_iterator<char> (f), {} };
+                auto p = state::readFst (file, &err);
+                if (! p) { std::printf ("  %s: %s\n", presets[(size_t) k].name.c_str(), err.c_str()); continue; }
+                plug->restoreState (p->pluginData);
+            }
             pump(); plug->idle(); pump();
             float pk = 0.0f;
             if (info.isGenerator) plug->noteOn (testNote, 0.8f, 0);

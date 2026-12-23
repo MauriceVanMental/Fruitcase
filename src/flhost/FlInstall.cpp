@@ -2,6 +2,7 @@
 #include "FlInstall.h"
 
 #include <algorithm>
+#include <system_error>
 #include <cctype>
 #include <cstdint>
 
@@ -151,7 +152,18 @@ std::optional<fs::path> userPresetRoot()
 #endif
 }
 
-void collectPresets (const fs::path& dir, bool user, std::vector<PresetEntry>& out)
+// The plugin's own preset format, for plugins whose presets come in it; "" for the others.
+std::string nativePresetExtension (const std::string& pluginId)
+{
+    const auto id = lower (pluginId);
+    if (id == "gms") return ".gmsynth";
+    if (id == "minisynth") return ".flms";
+    if (id == "morphine") return ".mrp";
+    if (id == "toxic biohazard") return ".tbio";
+    return {};
+}
+
+void collectPresets (const fs::path& dir, const std::string& nativeExt, bool user, std::vector<PresetEntry>& out)
 {
     std::error_code ec;
     if (! fs::is_directory (dir, ec)) return;
@@ -159,14 +171,22 @@ void collectPresets (const fs::path& dir, bool user, std::vector<PresetEntry>& o
          it != fs::recursive_directory_iterator(); it.increment (ec))
     {
         if (ec) break;
-        if (! it->is_regular_file() || lower (it->path().extension().string()) != ".fst") continue;
-        PresetEntry p;
-        p.name = it->path().stem().string();
-        p.category = fs::relative (it->path().parent_path(), dir).generic_string();
-        if (p.category == ".") p.category.clear();
-        p.file = it->path();
-        p.user = user;
-        out.push_back (std::move (p));
+        if (! it->is_regular_file()) continue;
+        try
+        {
+            const auto ext = lower (it->path().extension().string());
+            const bool native = ! nativeExt.empty() && ext == nativeExt;
+            if (! native && ext != ".fst") continue;
+            PresetEntry p;
+            p.native = native;
+            p.name = it->path().stem().string();
+            p.category = fs::relative (it->path().parent_path(), dir).generic_string();
+            if (p.category == ".") p.category.clear();
+            p.file = it->path();
+            p.user = user;
+            out.push_back (std::move (p));
+        }
+        catch (const std::system_error&) {} // a name the plugins' ANSI strings can't hold: left out
     }
 }
 } // namespace
@@ -174,9 +194,10 @@ void collectPresets (const fs::path& dir, bool user, std::vector<PresetEntry>& o
 std::vector<PresetEntry> listPresets (const fs::path& flInstall, const FlPluginEntry& plugin)
 {
     std::vector<PresetEntry> out;
+    const auto nativeExt = nativePresetExtension (plugin.id);
     const char* kind = plugin.generator ? "Generators" : "Effects";
-    collectPresets (flInstall / "Data" / "Patches" / "Plugin presets" / kind / plugin.id, false, out);
-    if (auto u = userPresetRoot()) collectPresets (*u / kind / plugin.id, true, out);
+    collectPresets (flInstall / "Data" / "Patches" / "Plugin presets" / kind / plugin.id, nativeExt, false, out);
+    if (auto u = userPresetRoot()) collectPresets (*u / kind / plugin.id, nativeExt, true, out);
     std::sort (out.begin(), out.end(), [] (const PresetEntry& a, const PresetEntry& b) {
         if (a.user != b.user) return ! a.user; // factory first
         const auto ca = lower (a.category), cb = lower (b.category);

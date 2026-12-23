@@ -246,11 +246,14 @@ bool FruitcaseProcessor::loadPreset (int index)
     jassert (juce::MessageManager::existsAndIsCurrentThread());
     if (! hosted || index < 0 || index >= (int) presets.size()) return false;
 
-    std::ifstream f (presets[(size_t) index].file, std::ios::binary);
+    const auto& preset = presets[(size_t) index];
+    std::ifstream f (preset.file, std::ios::binary);
     state::Bytes file { std::istreambuf_iterator<char> (f), {} };
     std::string err;
-    auto p = state::readFst (file, &err);
-    if (! p)
+    std::optional<state::FstPreset> p;
+    if (! preset.native) p = state::readFst (file, &err);
+    else if (file.empty()) err = "the file is missing or empty";
+    if (! p && ! (preset.native && err.empty()))
     {
         lastError = "Could not read preset: " + juce::String (err);
         sendChangeMessage();
@@ -258,8 +261,9 @@ bool FruitcaseProcessor::loadPreset (int index)
     }
     {
         const juce::ScopedLock sl (hostLock); // the audio thread outputs silence meanwhile
-        hosted->restoreState (p->pluginData);
-        presetName = toFile (presets[(size_t) index].file).getFileNameWithoutExtension();
+        if (preset.native) hosted->loadFile (preset.file.string());
+        else hosted->restoreState (p->pluginData);
+        presetName = toFile (preset.file).getFileNameWithoutExtension();
     }
     trace::text (this, "loadPreset", presetName);
     currentPreset = index;

@@ -3,7 +3,6 @@
 What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG.md) for what has shipped.
 
 ## Next
-* **Missing presets**: Minisynth, GMS, Toxic Biohazard, Kepler and some other instruments show no presets.
 * **Crash protection**: run FL plugins in a separate process, so a crashing plugin can't take the DAW down.
   The track would go silent and offer a Reload button instead.
 * **More DAWs tested**: Reaper, Bitwig, Cubase, Studio One and FL Studio itself (Ableton Live works today).
