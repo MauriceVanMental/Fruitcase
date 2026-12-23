@@ -29,6 +29,15 @@ patches or fakes a plugin's licence checks.
 The plugins go to `C:\Program Files\Common Files\VST3` and `...\CLAP`. To remove them, uninstall
 Fruitcase from Windows Settings → Apps.
 
+## Updates
+From v0.1.1 on, Fruitcase tells you when there's a new version: an **Update** button appears in its window. It downloads
+the installer and checks that the file is intact; then save your project and start the installer from the same button.
+Versions before v0.1.1 have to be updated by hand from [Releases](https://github.com/MauriceVanMental/Fruitcase/releases).
+
+To look for updates, Fruitcase asks GitHub for its list of releases when you open its window, at most once a day.
+It sends nothing about you or your projects, but GitHub sees your IP address, as with any website. You can switch this
+off in the **...** menu.
+
 ## Usage
 * Pick an FL plugin from the list at the top. Its own editor opens below.
 * Browse FL's presets with the preset menu or the arrows. **Save** writes a preset to FL's user preset

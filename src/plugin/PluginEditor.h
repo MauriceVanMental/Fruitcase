@@ -34,8 +34,17 @@ private:
     void stepPreset (int delta);
     void savePresetAs();
 
+    void refreshUpdateButton();
+    void showUpdateMenu();
+    void showMoreMenu();
+    void showNotice (const juce::String&); // in place of the status text, for a few seconds
+
     juce::ComboBox picker;
     juce::TextButton presetButton { "Presets" }, prevButton { "<" }, nextButton { ">" }, saveButton { "Save" };
+    juce::TextButton updateButton, moreButton { "..." };
+    juce::TooltipWindow tooltips { this };
+    int noticeTicks = 0;
+    bool askedForCheck = false; // only a check the user asked for reports "up to date" or a failure
     std::unique_ptr<juce::FileChooser> saveChooser;
     juce::Label status;
     bool hostedEditorOpen = false;

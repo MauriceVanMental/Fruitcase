@@ -17,6 +17,9 @@ Please read before installing:
 * Close your DAW before installing. Afterwards, rescan plugins in your DAW and look for
   "Fruitcase Instrument" and "Fruitcase Effect".
 
+* Fruitcase asks GitHub for new versions at most once a day, when you open its window. You can switch
+  this off in the "..." menu.
+
 * The plugins are installed to the standard system folders:
     VST3: C:\Program Files\Common Files\VST3
     CLAP: C:\Program Files\Common Files\CLAP

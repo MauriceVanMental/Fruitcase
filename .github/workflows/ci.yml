@@ -117,7 +117,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFRUITCASE_BUILD_PLUGINS=$PLUGINS "${args[@]}"
 
       - name: Build state library and tests
-        run: cmake --build build --parallel --target state_tests flhost_tests
+        run: cmake --build build --parallel --target state_tests flhost_tests ${{ inputs.macos_plugins && 'update_tests' || '' }}
 
       - name: Test
         run: ctest --test-dir build --output-on-failure

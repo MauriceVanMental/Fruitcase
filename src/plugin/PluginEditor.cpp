@@ -38,15 +38,26 @@ FruitcaseEditor::FruitcaseEditor (FruitcaseProcessor& p) : AudioProcessorEditor 
         addAndMakeVisible (b);
     }
 
+    moreButton.onClick = [this] { showMoreMenu(); };
+    moreButton.setColour (juce::TextButton::buttonColourId, colours::background);
+    addAndMakeVisible (moreButton);
+    updateButton.onClick = [this] { showUpdateMenu(); };
+    updateButton.setColour (juce::TextButton::buttonColourId, colours::accent);
+    updateButton.setColour (juce::TextButton::textColourOffId, colours::background);
+    addChildComponent (updateButton);
+
     status.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.75f));
     status.setFont (juce::FontOptions (13.0f));
     addAndMakeVisible (status);
 
     processor.addChangeListener (this);
+    processor.getUpdates().addChangeListener (this);
     processor.onHostedEditorResized = [this] (int w, int h) { fitToHostedEditor (w, h); };
 
     setSize (720, kBarHeight + 200);
     refresh();
+    processor.getUpdates().editorOpened();
+    refreshUpdateButton();
     startTimer (50); // the FL editor can only be attached once we have a native window
 }
 
@@ -54,6 +65,7 @@ FruitcaseEditor::~FruitcaseEditor()
 {
     processor.onHostedEditorResized = nullptr;
     processor.removeChangeListener (this);
+    processor.getUpdates().removeChangeListener (this);
     detachHostedEditor();
 }
 
@@ -80,10 +92,19 @@ void FruitcaseEditor::paint (juce::Graphics& g)
 void FruitcaseEditor::resized()
 {
     auto bar = getLocalBounds().removeFromTop (kBarHeight).reduced (8, 7);
-    picker.setBounds (bar.removeFromLeft (200));
+    moreButton.setBounds (bar.removeFromRight (30));
+    bar.removeFromRight (4);
+    // In a narrow window the update button takes some width from the pickers, so the status stays readable.
+    const bool tight = updateButton.isVisible() && getWidth() < 800;
+    if (updateButton.isVisible())
+    {
+        updateButton.setBounds (bar.removeFromRight (124));
+        bar.removeFromRight (4);
+    }
+    picker.setBounds (bar.removeFromLeft (tight ? 165 : 200));
     bar.removeFromLeft (8);
     prevButton.setBounds (bar.removeFromLeft (26));
-    presetButton.setBounds (bar.removeFromLeft (180));
+    presetButton.setBounds (bar.removeFromLeft (tight ? 145 : 180));
     nextButton.setBounds (bar.removeFromLeft (26));
     bar.removeFromLeft (4);
     saveButton.setBounds (bar.removeFromLeft (46));
@@ -104,7 +125,8 @@ void FruitcaseEditor::refresh()
         picker.addItem (juce::String (list[i].id), (int) i + 1);
         if (juce::String (list[i].id) == loaded) picker.setSelectedId ((int) i + 1, juce::dontSendNotification);
     }
-    status.setText (processor.getStatusText(), juce::dontSendNotification);
+    if (noticeTicks == 0) status.setText (processor.getStatusText(), juce::dontSendNotification);
+    status.setTooltip (processor.getStatusText());
 
     const auto& presets = processor.getPresets();
     const int cur = processor.getCurrentPreset();
@@ -118,8 +140,13 @@ void FruitcaseEditor::refresh()
     repaint();
 }
 
-void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster*)
+void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
+    if (source == &processor.getUpdates())
+    {
+        refreshUpdateButton();
+        return;
+    }
     // Re-attach the FL editor only when a different plugin instance is loaded (not on preset changes).
     if (processor.getHosted() != attachedPlugin) detachHostedEditor();
     refresh();
@@ -129,6 +156,103 @@ void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 void FruitcaseEditor::timerCallback()
 {
     if (! hostedEditorOpen && processor.getHosted() != nullptr) attachHostedEditor();
+    if (noticeTicks > 0 && --noticeTicks == 0) status.setText (processor.getStatusText(), juce::dontSendNotification);
+    if (processor.getUpdates().getState() == update::UpdateChecker::State::downloading) refreshUpdateButton(); // percent
+}
+
+// --- updates ---------------------------------------------------------------------------------------
+
+void FruitcaseEditor::showNotice (const juce::String& text)
+{
+    status.setText (text, juce::dontSendNotification);
+    noticeTicks = 6000 / 50;
+}
+
+void FruitcaseEditor::refreshUpdateButton()
+{
+    using Checker = update::UpdateChecker;
+    auto& u = processor.getUpdates();
+    const auto& offer = u.getUpdate();
+    if (offer)
+        updateButton.setButtonText (u.getState() == Checker::State::downloading
+                                        ? "Downloading " + juce::String (u.getDownloadPercent()) + "%"
+                                        : (u.isInstallerReady() ? "Install " : "Update to ") + offer->version);
+    if (updateButton.isVisible() != offer.has_value())
+    {
+        updateButton.setVisible (offer.has_value());
+        resized();
+    }
+
+    if (askedForCheck && u.getState() == Checker::State::idle)
+    {
+        askedForCheck = false;
+        if (u.getLastOutcome() == Checker::Outcome::upToDate) showNotice ("Fruitcase is up to date");
+        if (u.getLastOutcome() == Checker::Outcome::checkFailed) showNotice ("Could not check for updates");
+        if (u.getLastOutcome() == Checker::Outcome::downloadFailed) showNotice ("The download failed");
+    }
+}
+
+void FruitcaseEditor::showUpdateMenu()
+{
+    auto& u = processor.getUpdates();
+    if (! u.getUpdate() || u.getState() != update::UpdateChecker::State::idle) return;
+    const auto info = *u.getUpdate();
+
+    enum { getIt = 1, whatsNew, skip };
+    juce::PopupMenu menu;
+   #if JUCE_WINDOWS
+    if (u.isInstallerReady())
+    {
+        menu.addSectionHeader ("Save your project first. The DAW has to close.");
+        menu.addItem (getIt, "Start the installer");
+    }
+    else
+        menu.addItem (getIt, "Download Fruitcase " + info.version);
+   #endif
+    menu.addItem (whatsNew, "What's new (opens your browser)");
+    menu.addSeparator();
+    menu.addItem (skip, "Skip this version");
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (updateButton),
+                        [safe = juce::Component::SafePointer<FruitcaseEditor> (this), info] (int result) {
+                            if (safe == nullptr) return;
+                            auto& updates = safe->processor.getUpdates();
+                            if (result == whatsNew) juce::URL (info.pageUrl()).launchInDefaultBrowser();
+                            if (result == skip) updates.skipUpdate();
+                            if (result != getIt) return;
+                            if (! updates.isInstallerReady())
+                            {
+                                safe->askedForCheck = true;
+                                updates.download();
+                            }
+                            else if (! updates.startInstaller() && safe != nullptr)
+                                safe->showNotice ("The installer didn't start");
+                        });
+}
+
+void FruitcaseEditor::showMoreMenu()
+{
+    auto& u = processor.getUpdates();
+    const bool automatic = u.isAutomatic();
+    enum { check = 1, toggle, website };
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Fruitcase " + u.getCurrentVersion());
+    menu.addItem (check, "Check for updates now", u.getState() == update::UpdateChecker::State::idle);
+    menu.addItem (toggle, "Check for updates daily", true, automatic);
+    menu.addSeparator();
+    menu.addItem (website, "Fruitcase on GitHub");
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (moreButton),
+                        [safe = juce::Component::SafePointer<FruitcaseEditor> (this), automatic] (int result) {
+                            if (safe == nullptr) return;
+                            auto& updates = safe->processor.getUpdates();
+                            if (result == check)
+                            {
+                                safe->askedForCheck = true;
+                                updates.checkNow();
+                                safe->showNotice ("Checking for updates...");
+                            }
+                            if (result == toggle) updates.setAutomatic (! automatic);
+                            if (result == website) juce::URL (update::releasesPageUrl()).launchInDefaultBrowser();
+                        });
 }
 
 void FruitcaseEditor::showPresetMenu()

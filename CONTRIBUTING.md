@@ -29,8 +29,9 @@ clap-juce-extensions, the FL SDK headers) are fetched at configure time. The ver
 |---------------|---------------------------------------------------------------------|
 | `src/state`   | saved state and `.fst` preset formats, no dependencies              |
 | `src/flhost`  | hosts FL plugins (Windows implementation in `win/`), no JUCE        |
+| `src/update`  | update check and installer download (JUCE, no UI)                    |
 | `src/plugin`  | the VST3/CLAP plugins: JUCE processor, editor, parameters           |
-| `tests`       | state and host tests (run by ctest), legacy fixtures                |
+| `tests`       | state, host and update tests (run by ctest), legacy fixtures        |
 | `tools`       | build scripts, `flprobe`, diagnostics (`tools/diag`)                |
 | `installer`   | Inno Setup script for the Windows installer                         |
 

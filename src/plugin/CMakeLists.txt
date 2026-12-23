@@ -34,17 +34,20 @@ function(fruitcase_add_product target name code is_synth)
         PluginProcessor.cpp
         PluginEditor.cpp
         SlotParameter.cpp
-        Trace.cpp)
+        Trace.cpp
+        ../update/UpdateInfo.cpp
+        ../update/UpdateChecker.cpp)
 
     target_compile_definitions(${target} PUBLIC
         FRUITCASE_IS_INSTRUMENT=$<BOOL:${is_synth}>
+        FRUITCASE_VERSION="${PROJECT_VERSION}"
         FRUITCASE_TRACE=$<BOOL:${FRUITCASE_TRACE}>
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
 
     target_link_libraries(${target}
-        PRIVATE fruitcase_state fruitcase_flhost juce::juce_audio_utils
+        PRIVATE fruitcase_state fruitcase_flhost juce::juce_audio_utils juce::juce_cryptography
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
     clap_juce_extensions_plugin(TARGET ${target}

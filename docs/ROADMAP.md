@@ -20,5 +20,5 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 * FL presets: browse, and save into FL's own user preset folder.
 * DAW parameters and automation for FL knobs, with undo.
 * Sustain pedal, and MIDI controllers for FL plugins that read MIDI.
-* Windows installer.
+* Windows installer, and an update button in the plugin window.
 * pluginval (strictness 10) and clap-validator checks; CI on every push.

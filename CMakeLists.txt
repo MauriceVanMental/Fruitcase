@@ -81,4 +81,18 @@ if(FRUITCASE_BUILD_PLUGINS)
     FetchContent_MakeAvailable(juce clap_juce_extensions)
 
     add_subdirectory(src/plugin)
+
+    if(FRUITCASE_BUILD_TESTS)
+        # ctest runs only the offline part; "update_tests --live" does a real check and download from GitHub.
+        juce_add_console_app(update_tests PRODUCT_NAME update_tests)
+        target_sources(update_tests PRIVATE
+            tests/update_tests.cpp src/update/UpdateInfo.cpp src/update/UpdateChecker.cpp)
+        target_include_directories(update_tests PRIVATE src)
+        target_compile_definitions(update_tests PRIVATE
+            FRUITCASE_VERSION="${PROJECT_VERSION}" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+        target_link_libraries(update_tests PRIVATE
+            juce::juce_core juce::juce_cryptography juce::juce_data_structures juce::juce_events
+            juce::juce_recommended_config_flags)
+        add_test(NAME update COMMAND update_tests)
+    endif()
 endif()

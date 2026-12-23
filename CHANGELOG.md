@@ -12,6 +12,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Held notes could keep sounding after the DAW stopped (Kepler).
 
 ### Added
+- Update button: Fruitcase looks for a new version on GitHub at most once a day when its window is opened, and can
+  download and start the installer. The new "..." menu checks at once or switches the daily check off.
 - FL Keys, FPC and Fruity DrumSynth Live play and are in the plugin list. A new one starts with its default preset.
 
 ### Known limitations

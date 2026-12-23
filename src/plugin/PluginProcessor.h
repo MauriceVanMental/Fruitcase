@@ -6,6 +6,7 @@
 #include "flhost/FlInstall.h"
 #include "flhost/HostedPlugin.h"
 #include "state/Flbr.h"
+#include "update/UpdateChecker.h"
 
 namespace fruitcase
 {
@@ -72,7 +73,11 @@ public:
     juce::File getUserPresetFolder() const;
     std::function<void (int w, int h)> onHostedEditorResized; // set by the editor
 
+    // Held here, not by the editor, so a download goes on when the window is closed.
+    update::UpdateChecker& getUpdates() { return *updates; }
+
 private:
+    juce::SharedResourcePointer<update::UpdateChecker> updates;
     static BusesProperties makeBuses();
     void timerCallback() override;
     void refreshSlots (bool newValues);
