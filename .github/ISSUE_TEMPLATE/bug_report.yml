@@ -34,7 +34,7 @@ body:
     id: versions
     attributes:
       label: Fruitcase and FL Studio versions
-      placeholder: e.g. Fruitcase 0.1.0, FL Studio 2026
+      placeholder: e.g. Fruitcase 0.1.1, FL Studio 2026
     validations:
       required: true
   - type: input

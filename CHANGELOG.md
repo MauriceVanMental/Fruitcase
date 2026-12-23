@@ -4,6 +4,8 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-23
 ### Fixed
 - FL instruments played every note five octaves too high. Middle C is now middle C. If you moved your notes down to
   make up for it, move them back up after updating.
@@ -40,5 +42,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Only knob-style FL parameters can be undone in the DAW. Edits that aren't parameters (envelope and
   curve drawing, sample loads) are part of the plugin's saved state but not of the DAW's undo history.
 
-[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MauriceVanMental/Fruitcase/releases/tag/v0.1.0
