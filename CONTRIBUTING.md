@@ -10,6 +10,20 @@ agree on the approach.
   older version, and plugin IDs never change.
 * Windows is the main platform. macOS is compile-checked in CI only, until someone can test it.
 
+## Credit and licence
+* **You keep the copyright to your code.** By opening a pull request you agree to publish that code under
+  Fruitcase's licence, [AGPL-3.0](LICENSE). There is nothing to sign, and no rights are handed over.
+* **You stay the author.** Pull requests are merged with you as the commit author. If your code is ported or
+  reworked by someone else, you are named as author or co-author of that commit.
+* For GitHub to credit you, commit with an email address linked to your account. GitHub's private `noreply`
+  address works.
+* User-visible contributions are credited by name in the changelog and release notes. Say so if you'd rather
+  not be named, or prefer another name.
+* **Only submit code you may publish.** Name the source and licence of anything you didn't write. No Image-Line
+  files, and no code copied or decompiled from their products.
+* You only need to share what you want to contribute. Have a similar project of your own? Open an issue
+  describing what it does better, then send the improvements as small, separate pull requests.
+
 ## Build
 Requirements: Visual Studio 2022 Build Tools (C++ workload), CMake 3.22+, Ninja, Git. To test the result
 you need FL Studio installed (tested with FL Studio 2026; 20 and up may work).
