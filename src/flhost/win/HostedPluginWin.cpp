@@ -471,7 +471,11 @@ struct Voice
     bool killRequested = false;
     int note = 0, channel = 0;
     TVoiceHandle handle = 0;
-    TVoiceParams params {}; // must outlive the voice: the plugin keeps a pointer to it
+    float velocity = 0.0f;
+    // Must outlive the voice: the plugin keeps a pointer to it (and Fruity DrumSynth Live writes to it).
+    // Plugins without FPF_NewVoiceParams read the old layout, with integer pan and pitch.
+    union { TVoiceParams params; TVoiceParams_Old paramsOld; };
+    Voice() : params {} {}
     std::uint64_t age = 0;
 };
 
@@ -547,7 +551,7 @@ public:
     void _stdcall ComputeLRVol_Old (float& l, float& r, int pan, float vol) override { ComputeLRVol (l, r, pan / 64.0f, vol); }
     void _stdcall Voice_Release (intptr_t) override {}
     void _stdcall Voice_Kill (intptr_t sender, BOOL killHandle) override;
-    int _stdcall Voice_ProcessEvent (intptr_t, intptr_t, intptr_t, intptr_t) override { return 0; }
+    int _stdcall Voice_ProcessEvent (intptr_t sender, intptr_t eventId, intptr_t, intptr_t) override;
     void _stdcall LockMix() override { gate.lock(); }
     void _stdcall UnlockMix() override { gate.unlock(); }
     void _stdcall MIDIOut_Delayed (TPluginTag, intptr_t) override {}
@@ -557,6 +561,7 @@ public:
     {
         auto* s = static_cast<const float*> (src);
         auto* d = static_cast<float*> (dst);
+        if (s == nullptr || d == nullptr) { lastL = lv; lastR = rv; return; } // Fruity DrumSynth Live, empty pad
         const float dl = n > 0 ? (lv - lastL) / n : 0.0f, dr = n > 0 ? (rv - lastR) / n : 0.0f;
         for (int i = 0; i < n; ++i)
         {
@@ -570,6 +575,7 @@ public:
     {
         auto* s = static_cast<const float*> (src);
         auto* d = static_cast<float*> (dst);
+        if (s == nullptr || d == nullptr) { lastL = lv; lastR = rv; return; } // Fruity DrumSynth Live, empty pad
         const float dl = n > 0 ? (lv - lastL) / n : 0.0f, dr = n > 0 ? (rv - lastR) / n : 0.0f;
         for (int i = 0; i < n; ++i)
         {
@@ -609,7 +615,9 @@ public:
     void _stdcall LockMix_Shared_Old() override { sharedLock.lock(); }
     void _stdcall UnlockMix_Shared_Old() override { sharedLock.unlock(); }
     void _stdcall GetInBuffer (TPluginTag, intptr_t, PIOBuffer b) override { if (b) { b->Buffer = nullptr; b->Flags = 0; } }
-    void _stdcall GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b) override { if (b) { b->Buffer = nullptr; b->Flags = 0; } }
+    // FPC adds every pad to the output it asks for here and crashes without one. There's one stereo output, so
+    // every index is the block being rendered (null outside a render).
+    void _stdcall GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b) override;
     TOutVoiceHandle _stdcall TriggerOutputVoice (TVoiceParams*, intptr_t, intptr_t) override { return FVH_Null; }
     void _stdcall OutputVoice_Release (TOutVoiceHandle) override {}
     void _stdcall OutputVoice_Kill (TOutVoiceHandle) override {}
@@ -703,6 +711,14 @@ public:
         info_.isGenerator = (info_.flags & FPF_Generator) != 0;
         info_.isDemo = (info_.flags & FPF_DemoVersion) != 0;
         info_.numParams = numParamsOverride;
+        if (std::getenv ("FRUITCASE_TRACE") != nullptr) // for disassembling a plugin's note handling
+            for (int slot = 0; slot < 24; ++slot)
+            {
+                const auto fn = (uintptr_t) (*reinterpret_cast<void* const* const*> (plug))[slot];
+                char t[64];
+                std::snprintf (t, sizeof t, "plugin vtable %d: module+0x%llx", slot, (unsigned long long) (fn - (uintptr_t) module));
+                log (t);
+            }
         return true;
     }
 
@@ -750,9 +766,18 @@ public:
         if (v == nullptr) return;
         v->note = note; v->channel = channel;
         auto& p = v->params;
-        p.InitLevels = { 0.0f, std::clamp (velocity, 0.0f, 1.0f), voicePitchCents (note), 0.0f, 0.0f };
-        p.FinalLevels = p.InitLevels;
-        p.FinalLevels.Pitch += bendCents;
+        v->velocity = std::clamp (velocity, 0.0f, 1.0f);
+        const float key = voiceKeyCents (note), pitch = voicePitchCents (note) + bendCents;
+        if (oldVoiceParams())
+        {
+            v->paramsOld.InitLevels = { 0, v->velocity, (int) key, 0.0f, 0.0f };
+            v->paramsOld.FinalLevels = { 0, v->velocity, (int) std::lround (pitch), 0.0f, 0.0f };
+        }
+        else
+        {
+            p.InitLevels = { 0.0f, v->velocity, key, 0.0f, 0.0f };
+            p.FinalLevels = { 0.0f, v->velocity, pitch, 0.0f, 0.0f };
+        }
         TVoiceHandle h = 0;
         h = FVH_Null;
         FC_GUARD ("TriggerVoice", h = plug->TriggerVoice (&p, (intptr_t) (v - voices.data()) + 1));
@@ -785,9 +810,35 @@ public:
 
     void pitchBend (float cents) override
     {
+        // By difference: the plugin may have changed the voice's pitch itself.
+        const float change = cents - bendCents;
+        const int changeOld = (int) std::lround (cents) - (int) std::lround (bendCents);
         bendCents = cents;
         for (auto& v : voices)
-            if (v.used) v.params.FinalLevels.Pitch = v.params.InitLevels.Pitch + cents;
+            if (v.used)
+            {
+                if (oldVoiceParams()) v.paramsOld.FinalLevels.Pitch += changeOld;
+                else v.params.FinalLevels.Pitch += change;
+            }
+    }
+
+    bool oldVoiceParams() const { return (info_.flags & FPF_NewVoiceParams) == 0; }
+
+    // What a plugin asks about one of its voices (FPC picks its sample layer by the velocity). Floats are
+    // returned as their bits.
+    int voiceQuery (intptr_t tag, intptr_t eventId) const
+    {
+        const auto bits = [] (float f) { int i; std::memcpy (&i, &f, sizeof i); return i; };
+        const Voice* v = tag >= 1 && tag <= (intptr_t) voices.size() ? &voices[(size_t) (tag - 1)] : nullptr;
+        switch (eventId)
+        {
+            case FPV_GetLength:      return -1; // unknown: a DAW doesn't announce note lengths
+            case FPV_GetColor:       return v ? v->channel : 0;
+            case FPV_GetVelocity:    return bits (v ? v->velocity : 0.0f);
+            case FPV_GetRelVelocity: return bits (0.5f);
+            case FPV_GetRelTime:     return bits (1.0f);
+            default:                 return 0;
+        }
     }
 
     void midiIn (int status, int data1, int data2) override
@@ -1151,6 +1202,13 @@ intptr_t _stdcall Host::Dispatcher (TPluginTag, intptr_t id, intptr_t index, int
 
 void _stdcall Host::OnParamChanged (TPluginTag, int index, int) { owner.onParamChanged (index); }
 void _stdcall Host::Voice_Kill (intptr_t sender, BOOL killHandle) { owner.onVoiceKill (sender, killHandle != FALSE); }
+void _stdcall Host::GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b)
+{
+    if (b == nullptr) return;
+    b->Buffer = owner.info().isGenerator ? static_cast<decltype (b->Buffer)> (currentBuffer) : nullptr;
+    b->Flags = 0;
+}
+int _stdcall Host::Voice_ProcessEvent (intptr_t sender, intptr_t eventId, intptr_t, intptr_t) { return owner.voiceQuery (sender, eventId); }
 void _stdcall Host::PlugMsg_Delayed (TPluginTag, intptr_t msg) { owner.queueDelayedMessage (msg); }
 void Host::spareCalled (int slot) { owner.log ("plugin called unknown host method in vtable slot " + std::to_string (slot)); }
 void Host::unsupported (const char* what, const char* arg)
@@ -1220,8 +1278,12 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
         {
             // Value = simple file name; answer a full path if it exists under FL's data folders.
             const std::size_t len = pathmgr::safeStrLen ((const void*) value);
-            const std::string name = len == 0 || len == (std::size_t) -1 ? std::string() : std::string ((const char*) value, len);
+            std::string name = len == 0 || len == (std::size_t) -1 ? std::string() : std::string ((const char*) value, len);
             log ("locate data file '" + name + "'");
+            // Presets name FL's own files as "%FLStudioFactoryData%\\Data\\Patches\\..." (FPC's samples).
+            static const std::string factory = "%FLStudioFactoryData%\\";
+            if (name.size() > factory.size() && _strnicmp (name.c_str(), factory.c_str(), factory.size()) == 0)
+                name.erase (0, factory.size());
             if (name.empty()) return 0;
             for (const char* sub : { "", "Data", "Data/Patches", "Plugins/Fruity/Generators", "Plugins/Fruity/Effects" })
             {

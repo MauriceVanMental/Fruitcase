@@ -37,7 +37,8 @@ static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const cha
 
 int main()
 {
-    // Voice pitch: middle C is 0 cents, 100 per semitone.
+    // Voice pitch: middle C is 0 cents, 100 per semitone. The key counts from MIDI note 0.
+    CHECK (voiceKeyCents (60) == 6000.0f);
     CHECK (voicePitchCents (60) == 0.0f);
     CHECK (voicePitchCents (72) == 1200.0f);
     CHECK (voicePitchCents (0) == -6000.0f);
@@ -60,9 +61,9 @@ int main()
         if (auto e = find (all, id)) { CHECK (e->unsupportedReason.empty()); CHECK (e->restorable); }
         else CHECK (! "plugin missing from scan");
 
-    // Silent plugins: hidden from the picker, but a saved project still restores them.
+    // Hidden until they played notes; now shown like any other.
     for (auto id : { "FL Keys", "FPC", "Fruity DrumSynth Live" })
-        if (auto e = find (all, id)) { CHECK (! e->unsupportedReason.empty()); CHECK (e->restorable); }
+        if (auto e = find (all, id)) { CHECK (e->unsupportedReason.empty()); CHECK (e->restorable); }
         else CHECK (! "plugin missing from scan");
 
     // Mobile: hidden and never loaded.
@@ -83,6 +84,16 @@ int main()
     std::ofstream (root / "Data" / "System" / "Sytrus.fst") << "x";
     CHECK (newInstancePreset (root, flex) == root / "Data" / "System" / "FLEX.fst");
     if (auto e = find (all, "Sytrus")) CHECK (! newInstancePreset (root, *e).has_value());
+
+    // FL Keys and the drum plugins start with their factory default.
+    if (auto e = find (all, "FPC"))
+    {
+        CHECK (! newInstancePreset (root, *e).has_value());
+        const auto dir = root / "Data" / "Patches" / "Plugin presets" / "Generators" / "FPC";
+        fs::create_directories (dir);
+        std::ofstream (dir / "Default.fst") << "x";
+        CHECK (newInstancePreset (root, *e) == dir / "Default.fst");
+    }
 
     // Save dialog folders: created up front, removed again when nothing was saved into them.
     const auto presetDir = root / "Docs" / "Plugin presets" / "Generators" / "Sytrus";

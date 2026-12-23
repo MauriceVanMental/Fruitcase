@@ -44,7 +44,7 @@ knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 
 
 Known limitations:
 * An FL plugin that crashes can take the DAW down with it. Save often.
-* FL Keys, FPC and Fruity DrumSynth Live don't play yet and are hidden.
+* Some instruments may stay silent: Sawer, Sakura, Minisynth, Wasp, Wasp XT, GMS and Morphine.
 * The mod wheel and other MIDI controllers only reach FL plugins that read MIDI themselves (Fruity LSD, Pitcher).
   For the others, map the controller to a Fruitcase parameter in your DAW, like "Link to controller" in FL.
 * Undo (Ctrl+Z) in Ableton: several moves of the same FL knob in a row are undone together as one step.

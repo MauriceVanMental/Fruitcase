@@ -43,7 +43,9 @@ struct HostCallbacks
     std::function<int (const std::string& title, const std::string& text, int flags)> messageBox;
 };
 
-// An FL voice's pitch in cents counts from middle C (MIDI note 60, FL's C5), not from MIDI note 0.
+// An FL voice has two pitches, in cents. The initial one says which key was pressed, counted from MIDI note 0 (drum
+// plugins pick their pad from it). The final one says how it sounds, counted from middle C (note 60, FL's C5).
+constexpr float voiceKeyCents (int midiNote) { return (float) (midiNote * 100); }
 constexpr float voicePitchCents (int midiNote) { return (float) ((midiNote - 60) * 100); }
 
 class HostedPlugin

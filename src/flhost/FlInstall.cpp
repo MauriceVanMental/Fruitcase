@@ -30,15 +30,11 @@ struct HiddenPlugin { const char* id; bool restorable; const char* reason; };
 
 const char* const kMobile =
     "needs FL Studio's .NET bridge (FLMManaged) and FL-only data paths; it can't start outside FL Studio";
-const char* const kSilent = "loads but plays no notes outside FL Studio";
 
 const HiddenPlugin kHiddenPlugins[] = {
     { "FL Studio Mobile",         false, kMobile },
     { "FL Studio Mobile Rack",    false, kMobile },
     { "FL Studio Mobile Rack FX", false, kMobile },
-    { "FL Keys",                  true,  kSilent },
-    { "FPC",                      true,  kSilent },
-    { "Fruity DrumSynth Live",    true,  kSilent },
 };
 
 void applyHiddenList (FlPluginEntry& e)
@@ -281,8 +277,14 @@ std::string flVersionString (const fs::path& flInstall)
 
 std::optional<fs::path> newInstancePreset (const fs::path& flInstall, const FlPluginEntry& plugin)
 {
-    if (lower (plugin.id) != "flex") return std::nullopt; // FLEX only, on purpose (see header)
-    const auto file = flInstall / "Data" / "System" / "FLEX.fst";
+    const auto id = lower (plugin.id);
+    fs::path file;
+    if (id == "flex")
+        file = flInstall / "Data" / "System" / "FLEX.fst";
+    else if (id == "fl keys" || id == "fpc" || id == "fruity drumsynth live") // empty and silent without one
+        file = flInstall / "Data" / "Patches" / "Plugin presets" / "Generators" / plugin.id / "Default.fst";
+    else
+        return std::nullopt;
     std::error_code ec;
     if (! fs::is_regular_file (file, ec)) return std::nullopt;
     return file;

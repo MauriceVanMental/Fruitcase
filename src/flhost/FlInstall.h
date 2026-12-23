@@ -62,9 +62,10 @@ void removeFoldersIfEmpty (const std::vector<std::filesystem::path>& created);
 // The installed FL's version as FL writes it into presets (event 199), e.g. "26.1.7.5654"; "" if unknown.
 std::string flVersionString (const std::filesystem::path& flInstall);
 
-// The preset FL itself loads into a freshly added instance (not one restored from a project). Only FLEX
-// has one: <FL>/Data/System/FLEX.fst. The other .fst files there are FL track templates, not plugin
-// defaults. nullopt when the plugin has none or the file is missing.
+// The preset a freshly picked instance starts with (not one restored from a project). FLEX: the one FL itself
+// loads, <FL>/Data/System/FLEX.fst (the other .fst files there are FL track templates). FL Keys, FPC and Fruity
+// DrumSynth Live: their factory Default.fst, as they're silent without one. nullopt for every other plugin, or
+// when the file is missing.
 std::optional<std::filesystem::path> newInstancePreset (const std::filesystem::path& flInstall, const FlPluginEntry& plugin);
 
 // Resolves a saved plugin: by id first, then relative path. nullopt if not installed here.

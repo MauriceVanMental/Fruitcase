@@ -75,9 +75,16 @@ consequences:
   their render methods are abstract and raise Delphi's "Abstract Error". Effects pass audio through.
 - **`TriggerVoice` may return `FVH_Null` (-1)** when the plugin refuses a note (FL Keys before its
   wavetables load, empty FPC pads). The handle must never be passed back (FL Keys crashed reading -1+0x54).
-- **Voice pitch is in cents from middle C**: `TVoiceParams` pitch 0 is MIDI note 60 (FL's C5), 100 per semitone. The
-  header only says "in cents". Sending `note * 100` plays everything five octaves too high (measured: note 60 at
-  8372 Hz instead of 261.6 Hz). `flprobe --note N --wav x.wav` plays a chosen note.
+- **A voice has two different pitches.** `InitLevels.Pitch` is the key: `note * 100`, from MIDI note 0. Drum plugins
+  pick their pad from it (FPC computes `(Pitch + 50) / 100`). `FinalLevels.Pitch` is how the voice sounds, in cents
+  from middle C: `(note - 60) * 100` plus pitch bend. Synths play this one; sending `note * 100` there plays
+  everything five octaves too high (note 60 at 8372 Hz instead of 261.6 Hz).
+- **Plugins without `FPF_NewVoiceParams` read `TVoiceParams_Old`** (integer pan and pitch): Fruity DrumSynth Live,
+  SimSynth, Wasp, Wasp XT. DrumSynth Live also writes to the voice's pitches.
+- **`Voice_ProcessEvent` is asked for note details.** FPC needs `FPV_GetVelocity` (a float's bits) for each note.
+- **`GetOutBuffer` must return a buffer to generators**: FPC adds all its pads to it and crashes on null.
+  Fruitcase has one stereo output, so every index is the block being rendered.
+- Diagnostics: `flprobe --note N` plays a chosen note; `FRUITCASE_TRACE=1` also logs the plugin's vtable offsets.
 - **Kill every voice before `DestroyObject`.** Sytrus destroyed with a voice still alive shows a modal
   "Debug: If you see this, it's a bug, contact us. (ReleaseBLShapes)" box from its destructor (the per-instance
   band-limited shape list is not empty). pluginval hit it on every teardown after its MIDI tests. The host
@@ -92,7 +99,8 @@ consequences:
   returns that translation without applying it (how Fruitcase reads values back). Many parameters are stepped,
   so a value set from the DAW comes back rounded to the nearest step. `flprobe --params N` prints raw and
   normalized values.
-- **`FHD_LocateDataFile` (14)** is answered by searching the FL data folders (logged).
+- **`FHD_LocateDataFile` (14)** is answered by searching the FL data folders (logged). Names
+  starting with `%FLStudioFactoryData%\` are relative to FL's own folder (FPC's samples).
 - **`FHD_CheckProdCode` (26)** is the licence query (e.g. product 37040 for Sytrus). It's answered 0
   and never faked, so plugins report their own demo status (`FPF_DemoVersion`).
 - Other ids seen and answered 0: 9, 23, 28, 33, 35 (`SetUID`), 38, 48, 50, 67, 73, 86
@@ -117,10 +125,11 @@ consequences:
   `Installed\DLL`, which needs FL's `FLMManaged.dll`) and Direct3D, and ask for path id `0x418`. Unanswered,
   they throw a CLR exception (0xe0434352) while starting; answered with a data folder, they show a modal
   "Vertex shader file cannot be open" box. Before the path manager fixes they corrupted the heap.
-- **Load but silent, hidden from the picker, still restored from saved projects**: FL Keys, FPC, Fruity
-  DrumSynth Live. FL Keys and Fruity DrumSynth Live refuse notes (`TriggerVoice` = `FVH_Null`) and FPC's
-  default pads are empty. FL Keys loads its wavetable list but its sample set never becomes ready
-  (no host call is made for it; still open).
+- **FL Keys, FPC and Fruity DrumSynth Live** are empty and silent without a preset, so a newly picked one starts with
+  its factory `Default.fst`. Keys without a pad are refused (`FVH_Null`).
+- **Silent in flprobe, cause unknown**: Wasp and Wasp XT (their `TriggerVoice` always returns `FVH_Null`), and Sawer,
+  Sakura and Minisynth, even with a factory `.fst`. GMS and Morphine are silent with their startup sound; their
+  factory presets aren't `.fst` files and weren't tried. Drumaxx starts with an empty kit and plays with a preset.
 - **FLEX** loads, finds FL's factory packs and plays once a preset is chosen (see `0x415` and
   `FHD_GetProgPath` above). Packs downloaded from FLEX's store go to the private folder (not verified).
   Open: in flprobe, restoring `Data\System\FLEX.fst` plays (peak ~0.25) but stays silent when the editor

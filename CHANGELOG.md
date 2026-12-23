@@ -7,6 +7,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - FL instruments played every note five octaves too high. Middle C is now middle C. If you moved your notes down to
   make up for it, move them back up after updating.
+- Notes for plugins that use FL's older note format (SimSynth, Fruity DrumSynth Live).
+- FPC finds its factory samples.
+
+### Added
+- FL Keys, FPC and Fruity DrumSynth Live play and are in the plugin list. A new one starts with its default preset.
+
+### Known limitations
+- Sawer, Sakura, Minisynth, Wasp and Wasp XT may stay silent; GMS and Morphine may need a preset loaded first.
 
 ## [0.1.0] - 2026-12-15
 ### Added
