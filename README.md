@@ -48,7 +48,7 @@ off in the **...** menu.
   shows a message and keeps the settings unchanged.
 
 ## Status (2026-12-23)
-Beta: the current version is v0.1.1. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
+Beta: the current version is v0.1.2. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
 
 v0.1.0 played FL instruments five octaves too high, so please update. If you moved your notes down to make up for it,
@@ -56,9 +56,7 @@ move them back up afterwards. See the [changelog](CHANGELOG.md).
 
 Known limitations:
 * An FL plugin that crashes can take the DAW down with it. Save often.
-* Some instruments stay silent in v0.1.1: Sawer, Sakura, Minisynth, GMS and Morphine (fixed in the next version).
-  Wasp and Wasp XT can't work: they have no 64-bit version.
-* Minisynth, GMS, Morphine and Toxic Biohazard show few or no presets in v0.1.1 (fixed in the next version).
+* Wasp and Wasp XT can't work: they have no 64-bit version.
 * The demo versions of some FL plugins (Sakura, Sawer, PoiZone, GMS, Morphine, Toxic Biohazard) don't take back a saved
   sound: when you reopen the project, they start with their default sound. That's a limit of the plugin's demo.
 * The mod wheel and other MIDI controllers only reach FL plugins that read MIDI themselves (Fruity LSD, Pitcher).

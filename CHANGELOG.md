@@ -4,6 +4,8 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.2] - 2026-12-23
 ### Fixed
 - Notes played at the moment the DAW saved the project or a preset was loading could get lost or hang. They are now
   played as soon as the plugin is ready.
@@ -17,6 +19,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 - Wasp and Wasp XT are no longer in the plugin list: they have no 64-bit version, and FL Studio 2026 only ships a
   placeholder for them. Projects that contain one still open.
+
+### Known limitations
+- The demo versions of Sakura, Sawer, PoiZone, GMS, Morphine and Toxic Biohazard don't take back a saved sound: when you
+  reopen the project, they start with their default sound. That's a limit of the plugin's demo.
 
 ## [0.1.1] - 2026-12-23
 ### Fixed
@@ -55,6 +61,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Only knob-style FL parameters can be undone in the DAW. Edits that aren't parameters (envelope and
   curve drawing, sample loads) are part of the plugin's saved state but not of the DAW's undo history.
 
-[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MauriceVanMental/Fruitcase/releases/tag/v0.1.0

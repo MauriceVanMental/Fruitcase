@@ -13,10 +13,11 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 * AAX for Pro Tools (needs Avid signing).
 
 ## Done
+* **v0.1.2** (2026-12-23): Sawer, Sakura, Minisynth, GMS and Morphine play, missing presets, tempo sync and automation fixes.
 * **v0.1.1** (2026-12-23): correct note pitch, FL Keys, FPC and Fruity DrumSynth Live play, update button.
 * **v0.1.0**, the first public beta (2026-12-15).
 * VST3 and CLAP plugins: Fruitcase Instrument and Fruitcase Effect.
-* 138 of FL Studio 2026's 141 plugins load and save their state with the DAW project (some instruments stay silent, see above).
+* 138 of FL Studio 2026's 141 plugins load and save their state with the DAW project.
 * FL presets: browse, and save into FL's own user preset folder.
 * DAW parameters and automation for FL knobs, with undo.
 * Sustain pedal, and MIDI controllers for FL plugins that read MIDI.

@@ -16,6 +16,9 @@ if "%ISCC%"=="" if exist "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" set "ISCC=%
 if "%ISCC%"=="" if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
 if "%ISCC%"=="" (echo Inno Setup 6 not found. Install it: winget install --id JRSoftware.InnoSetup -e --scope user & exit /b 1)
 
+rem JUCE generates each target's version resource only once, so a version bump wouldn't reach the DLLs: remove them first.
+for /r "%ROOT%\build" %%f in (*_resources.rc) do if exist "%%f" del "%%f"
+
 echo === Building Fruitcase %VER% (Release) ===
 call "%~dp0build.cmd" Release || (echo Build or tests failed. & exit /b 1)
 
