@@ -583,6 +583,14 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         return;
     }
 
+    if (! hosted->waitUntilReady (n)) // the plugin itself asked for a pause, and it's a long one
+    {
+        missedMidi.keep (midi, n);
+        if constexpr (isInstrument()) buffer.clear();
+        midi.clear();
+        return;
+    }
+
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
