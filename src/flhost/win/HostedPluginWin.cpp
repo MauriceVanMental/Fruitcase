@@ -13,6 +13,7 @@
 #include <fp_plugclass.h>
 
 #include "../HostedPlugin.h"
+#include "../PluginPianoNotes.h"
 
 #include <algorithm>
 #include <array>
@@ -885,6 +886,17 @@ public:
         expectedPpq = host.ppq;
     }
 
+    // Audio thread. Uses the last channel, so releasing a key rarely ends the same note played by the DAW.
+    void playPianoNotes()
+    {
+        constexpr int channel = 15;
+        for (PianoNote p; pianoNotes.pop (p);)
+        {
+            noteOff (p.note, channel); // also when it's struck again without a release
+            if (p.velocity > 0) noteOn (p.note, (float) p.velocity / 127.0f, channel);
+        }
+    }
+
     void process (const float* const* in, float* const* out, int numCh, int n) override
     {
         if (crashed.load() || ! host.gate.beginRender())
@@ -894,6 +906,7 @@ public:
             return;
         }
         struct EndRender { MixGate& g; ~EndRender() { g.endRender(); } } endRender { host.gate };
+        playPianoNotes();
         int done = 0;
         while (done < n)
         {
@@ -1240,6 +1253,7 @@ private:
     bool editorOpen = false;
     bool wantIdle = true;
     std::atomic<bool> wantMidiIn { false }; // FHD_WantMIDIInput
+    PluginPianoNotes pianoNotes;            // FHD_NoteOn, FHD_NoteOff, FHD_NoteOnOff
     int latency = 0;
     int songJumps = 0;
     int fromMidiMax = kFromMidiMax; // full scale of REC_FromMIDI for this plugin
@@ -1310,6 +1324,10 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
         case FHD_GetMainFormHandle: return 0;
         case FHD_WantIdle:          wantIdle = value != 0; return 0;
         case FHD_WantMIDIInput:     wantMidiIn = value != 0; return 0;
+        // The piano in the plugin's own window: played by the next block (playPianoNotes).
+        case FHD_NoteOn:            pianoNotes.noteOn (index, value); return 0;
+        case FHD_NoteOff:           pianoNotes.noteOff (index); return 0;
+        case FHD_NoteOnOff:         pianoNotes.noteOnOff (index, value); return 0;
         case FHD_SetNumParams:      numParamsOverride = (int) value; info_.numParams = (int) value;
                                     if (callbacks.paramNamesChanged) callbacks.paramNamesChanged();
                                     return 0;
