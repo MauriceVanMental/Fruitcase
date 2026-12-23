@@ -2,6 +2,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
+#include "MissedMidi.h"
 #include "SlotParameter.h"
 #include "flhost/FlInstall.h"
 #include "flhost/HostedPlugin.h"
@@ -86,6 +87,7 @@ private:
     void renderSegment (juce::AudioBuffer<float>&, int start, int length);
     void handleMidi (const juce::MidiMessage&);
     void resetSustain();
+    MissedMidi missedMidi; // MIDI of blocks skipped because hostLock was taken (audio thread)
     // Sustain pedal per MIDI channel, and the notes whose release waits for it (audio thread).
     std::array<bool, 16> sustainDown {};
     std::array<std::array<bool, 128>, 16> sustainHeld {};

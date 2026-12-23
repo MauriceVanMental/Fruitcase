@@ -454,6 +454,7 @@ void FruitcaseProcessor::prepareToPlay (double sampleRate, int maxBlockSize)
     currentSampleRate = sampleRate;
     currentBlockSize = std::max (1, maxBlockSize);
     const juce::ScopedLock sl (hostLock);
+    missedMidi.prepare();
     if (hosted)
     {
         hosted->setOffline (isNonRealtime());
@@ -565,9 +566,14 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, n);
 
-    const juce::ScopedTryLock tl (hostLock);
+    // Live, never wait for the plugin: skip the block, but keep its MIDI for the next one. An export can wait.
+    std::optional<juce::ScopedLock> wait;
+    if (isNonRealtime()) wait.emplace (hostLock);
+    const juce::ScopedTryLock tl (hostLock); // re-entrant, so it succeeds after a wait
     if (! tl.isLocked() || ! hosted)
     {
+        if (tl.isLocked()) missedMidi.clear();
+        else missedMidi.keep (midi, n);
         if constexpr (isInstrument()) buffer.clear(); // effect: audio passes through untouched
         midi.clear();
         return;
@@ -587,7 +593,7 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
     // Sample-accurate MIDI: render up to each event, then apply it.
     int pos = 0;
-    for (const auto meta : midi)
+    for (const auto meta : missedMidi.take (midi, n, (int) (currentSampleRate * 0.1)))
     {
         const int at = juce::jlimit (0, n, meta.samplePosition);
         renderSegment (buffer, pos, at - pos);

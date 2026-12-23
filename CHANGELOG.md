@@ -4,6 +4,9 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Notes played at the moment the DAW saved the project or a preset was loading could get lost or hang. They are now
+  played as soon as the plugin is ready.
 
 ## [0.1.1] - 2026-12-23
 ### Fixed

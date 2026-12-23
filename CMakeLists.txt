@@ -94,5 +94,12 @@ if(FRUITCASE_BUILD_PLUGINS)
             juce::juce_core juce::juce_cryptography juce::juce_data_structures juce::juce_events
             juce::juce_recommended_config_flags)
         add_test(NAME update COMMAND update_tests)
+
+        juce_add_console_app(midi_tests PRODUCT_NAME midi_tests)
+        target_sources(midi_tests PRIVATE tests/midi_tests.cpp)
+        target_include_directories(midi_tests PRIVATE src)
+        target_compile_definitions(midi_tests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+        target_link_libraries(midi_tests PRIVATE juce::juce_audio_basics juce::juce_recommended_config_flags)
+        add_test(NAME midi COMMAND midi_tests)
     endif()
 endif()
