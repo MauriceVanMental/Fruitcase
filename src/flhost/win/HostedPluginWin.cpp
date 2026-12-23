@@ -740,6 +740,8 @@ public:
         timeSig = { 16, 4, kPPQ };
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetTimeSig, 0, (intptr_t) &timeSig));
         sendTempo (transport.tempo);
+        // As FL does for every channel (0 = no limit). Without it some synths allow no voices at all and stay silent.
+        if (info_.isGenerator) FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_MaxPoly, 0, 0));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ProcessMode, 0, offline ? (PM_HQ_NonRealtime | PM_IsRendering) : PM_Normal));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1));
     }

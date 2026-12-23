@@ -144,6 +144,7 @@ int main (int argc, char** argv)
     std::vector<double> rates; // --rates: re-prepare at each, as a validator does (pluginval: 22050,...,1234567.8)
     int showParams = 12;
     int testNote = 60;
+    bool timing = false;
     bool withEditor = false, showPopups = false, newInstance = false, holdNote = false;
     for (int i = 1; i < argc; ++i)
     {
@@ -159,6 +160,7 @@ int main (int argc, char** argv)
         else if (a == "--presets" && i + 1 < argc) presetSteps = std::atoi (argv[++i]);
         else if (a == "--params" && i + 1 < argc) showParams = std::atoi (argv[++i]);
         else if (a == "--note" && i + 1 < argc) testNote = std::atoi (argv[++i]); // MIDI note to play (default 60)
+        else if (a == "--timing") timing = true; // delay from note-on to sound, at several places in a block
         else if (a == "--hold") holdNote = true; // a note still sounds when the plugin is destroyed
         else if (a == "--cycle" && i + 1 < argc) cycles = std::atoi (argv[++i]); // instances created+destroyed first
         else if (a == "--rates" && i + 1 < argc)
@@ -300,6 +302,45 @@ int main (int argc, char** argv)
             for (int i = 0; i < 50; ++i) { plug->idle(); pump(); Sleep (30); }
         for (int i = 0; i < std::min (showParams, plug->numParams()); ++i)
             std::printf ("  param %3d %-28s = %s\n", i, plug->paramName (i).c_str(), plug->paramText (i).c_str());
+    }
+
+    if (timing && info.isGenerator)
+    {
+        // As the DAW plugin does it: render up to the note, trigger it, render the rest of the block.
+        std::vector<float> l (block), r (block);
+        const auto render = [&] (int from, int len) {
+            float* out[] = { l.data() + from, r.data() + from };
+            if (len > 0) plug->process (nullptr, out, 2, len);
+        };
+        std::printf ("reported latency: %d samples\n", plug->latencySamples());
+        for (int at : { 0, 1, 37, 100, 255, 256, 400, 511 })
+        {
+            plug->allNotesOff();
+            float floor = 0.0f;
+            for (int b = 0; b < 2 * sr / block; ++b) // let the previous note die away
+            {
+                render (0, block);
+                floor = 0.0f;
+                for (int i = 0; i < block; ++i) floor = std::max ({ floor, std::abs (l[i]), std::abs (r[i]) });
+            }
+            int first = -1, loud = -1;
+            float pk = 0.0f;
+            std::vector<float> tail;
+            render (0, at);
+            plug->noteOn (testNote, 0.8f, 0);
+            render (at, block - at);
+            tail.insert (tail.end(), l.begin() + at, l.end());
+            for (int b = 0; b < sr / 2 / block; ++b) { render (0, block); tail.insert (tail.end(), l.begin(), l.end()); }
+            plug->noteOff (testNote, 0);
+            for (float x : tail) pk = std::max (pk, std::abs (x));
+            for (int i = 0; i < (int) tail.size(); ++i)
+            {
+                if (first < 0 && std::abs (tail[(size_t) i]) > floor * 2 + 1e-6f) first = i;
+                if (loud < 0 && std::abs (tail[(size_t) i]) > pk * 0.1f) loud = i;
+            }
+            std::printf ("  note at %3d: first sound after %d samples, 10%% of peak after %d (%.2f ms), peak %.4f, floor %.6f\n",
+                         at, first, loud, loud * 1000.0 / sr, pk, floor);
+        }
     }
 
     if (presetSteps > 0)
