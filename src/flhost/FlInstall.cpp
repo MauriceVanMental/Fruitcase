@@ -31,7 +31,11 @@ struct HiddenPlugin { const char* id; bool restorable; const char* reason; };
 const char* const kMobile =
     "needs FL Studio's .NET bridge (FLMManaged) and FL-only data paths; it can't start outside FL Studio";
 
+const char* const kWasp = "has no 64-bit version; the plugin in FL Studio's folder is only a placeholder that says so";
+
 const HiddenPlugin kHiddenPlugins[] = {
+    { "Wasp",                     true,  kWasp },
+    { "Wasp XT",                  true,  kWasp },
     { "FL Studio Mobile",         false, kMobile },
     { "FL Studio Mobile Rack",    false, kMobile },
     { "FL Studio Mobile Rack FX", false, kMobile },

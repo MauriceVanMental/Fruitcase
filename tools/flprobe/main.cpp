@@ -144,7 +144,8 @@ int main (int argc, char** argv)
     std::vector<double> rates; // --rates: re-prepare at each, as a validator does (pluginval: 22050,...,1234567.8)
     int showParams = 12;
     int testNote = 60;
-    bool timing = false;
+    bool timing = false, setParams = false;
+    std::string loadFile;
     bool withEditor = false, showPopups = false, newInstance = false, holdNote = false;
     for (int i = 1; i < argc; ++i)
     {
@@ -156,10 +157,12 @@ int main (int argc, char** argv)
         else if (a == "--save-preset" && i + 1 < argc) savePresetPath = argv[++i]; // .fst, as the Save button writes it
         else if (a == "--wav" && i + 1 < argc) wavPath = argv[++i];
         else if (a == "--preset" && i + 1 < argc) presetPath = argv[++i];
+        else if (a == "--load-file" && i + 1 < argc) loadFile = argv[++i]; // a preset in the plugin's own format
         else if (a == "--new") newInstance = true; // like picking the plugin in Fruitcase: FL's default preset
         else if (a == "--presets" && i + 1 < argc) presetSteps = std::atoi (argv[++i]);
         else if (a == "--params" && i + 1 < argc) showParams = std::atoi (argv[++i]);
         else if (a == "--note" && i + 1 < argc) testNote = std::atoi (argv[++i]); // MIDI note to play (default 60)
+        else if (a == "--set-params") setParams = true; // each at 0, 0.5 and 1, as DAW automation does
         else if (a == "--timing") timing = true; // delay from note-on to sound, at several places in a block
         else if (a == "--hold") holdNote = true; // a note still sounds when the plugin is destroyed
         else if (a == "--cycle" && i + 1 < argc) cycles = std::atoi (argv[++i]); // instances created+destroyed first
@@ -287,6 +290,26 @@ int main (int argc, char** argv)
         plug->restoreState (s->data);
         std::printf ("restored %zu-byte %s state (FLBR v%u)\n", s->data.size(), s->pluginId.c_str(), s->sourceVersion);
     }
+
+    if (setParams)
+    {
+        // A value set from the DAW must read back about the same (stepped parameters round it).
+        int ok = 0, off = 0, unreadable = 0;
+        for (int i = 0; i < plug->numParams(); ++i)
+        {
+            const float before = plug->paramNormalized (i);
+            if (before < 0.0f) { ++unreadable; continue; }
+            float got[3];
+            const float want[3] = { 0.0f, 0.5f, 1.0f };
+            for (int k = 0; k < 3; ++k) { plug->setParamNormalized (i, want[k]); got[k] = plug->paramNormalized (i); }
+            plug->setParamNormalized (i, before);
+            const bool good = got[0] < 0.01f && got[2] > 0.99f && got[1] <= got[2] && std::abs (plug->paramNormalized (i) - before) < 0.02f;
+            good ? ++ok : ++off;
+        }
+        std::printf ("set-params: %d ok, %d off, %d unreadable\n", ok, off, unreadable);
+    }
+
+    if (! loadFile.empty()) { plug->loadFile (loadFile); pump(); plug->idle(); pump(); }
 
     if (! presetPath.empty())
     {

@@ -36,6 +36,7 @@ constexpr int kPPQ = 96;
 // Full scale of a REC_FromMIDI value. The SDK header says 65536 (FromMIDI_Max), but plugins hosted by
 // FL 20 and newer expect 2^30 (as Dplug notes too); 65536 lands every value at the bottom of its range.
 constexpr int kFromMidiMax = 1 << 30;
+constexpr int kFromMidiMaxOld = 1 << 16; // see detectParamScale
 constexpr int kMaxVoices = 256;
 constexpr int kWaveTables = 6;
 
@@ -236,8 +237,18 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     // before a pack is opened) the file is looked up in the private folder first, then in FL's.
     // 0x42b = FL's user data folder ("Presets" is asked for); read-only, answered only if it exists.
     // 0x3fd = <FL>\System\Internet\ (FLEX reads "Default news.rss" from it).
+    // 0x3f3 = the "Plugin presets" folder (`extra` e.g. "Generators\\Morphine"), listed by the plugins' own preset
+    // menus (GMS, Morphine, Sawer, Sakura, Minisynth). Flag 1 = FL's factory presets, 0 = the user's own; 2 (a third
+    // place, unknown) has no answer. Without a flag: the user's if there are any, else FL's.
     std::string answer;
-    if (id == 0x40f && ex.empty()) answer = settingsPath();
+    if (id == 0x3f3)
+    {
+        const std::string factory = basePath + "Data\\Patches\\Plugin presets\\" + ex;
+        const std::string user = flUserDataPath().empty() ? std::string() : flUserDataPath() + "Presets\\Plugin presets\\" + ex;
+        if ((flag == 0 || flag == -1) && ! user.empty() && exists (user)) answer = user;
+        else if ((flag == 1 || flag == -1) && exists (factory)) answer = factory;
+    }
+    else if (id == 0x40f && ex.empty()) answer = settingsPath();
     else if (id == 0x415 && ex.empty()) answer = flag == 1 ? flPacksPath() : userDataPath();
     else if (id == 0x415)
     {
@@ -248,7 +259,7 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
         answer = flUserDataPath() + ex;
     else if (id == 0x3fd && exists (basePath + "System\\Internet\\" + ex))
         answer = basePath + "System\\Internet\\" + ex;
-    if (id == 0x40f || id == 0x415 || id == 0x42b || id == 0x3fd)
+    if (id == 0x3f3 || id == 0x40f || id == 0x415 || id == 0x42b || id == 0x3fd)
     {
         if (answer.empty()) { if (logFn) logFn (std::string ("path manager: no answer for id=0x") + hex); return 0; }
         strncpy_s (out, 1024, answer.c_str(), _TRUNCATE);
@@ -376,7 +387,7 @@ bool wildMatch (const char* p, const char* s) // case-insensitive '*' and '?'
 }
 
 // Slot 3: EnumFiles (this, pathId, const char* subFolder, const char* mask, int attrMask, callback,
-// int, int flags). Seen in Dashboard (FL 2026): ('Dashboard\Artwork\', '*.ini', 0x1ff, cb, 0, 9).
+// int, int flags). For presets (0x3f3) the first int picks the place: 1 << the short form's flag. Seen in Dashboard (FL 2026): ('Dashboard\Artwork\', '*.ini', 0x1ff, cb, 0, 9).
 // `callback` is a plugin object whose vtable slot 0 is
 // OnFile (this, void* reserved, const char* name, const char* folder, int attr, double time, void*);
 // the plugin opens folder + name. Called once per matching file, sorted by name.
@@ -392,7 +403,8 @@ void enumFiles (void*, intptr_t id, const char* sub, const char* mask, intptr_t 
     if (cb == nullptr || basePath.empty()) return;
 
     char dir[1024] {};
-    if (! getPath (nullptr, id, s.c_str(), 0, 0, dir)) return;
+    const int flag = id != 0x3f3 ? -1 : a7 == 1 ? 0 : a7 == 2 ? 1 : a7 == 4 ? 2 : -1;
+    if (! resolvePath (id, s, flag, dir)) return;
     std::string folder = dir;
     if (! folder.empty() && folder.back() != '\\') folder += '\\';
 
@@ -401,8 +413,12 @@ void enumFiles (void*, intptr_t id, const char* sub, const char* mask, intptr_t 
     std::error_code ec;
     auto consider = [&] (const fs::directory_entry& de) {
         std::error_code e2;
-        if (de.is_regular_file (e2) && wildMatch (m.c_str(), de.path().filename().string().c_str()))
-            files.push_back (de.path().string());
+        try
+        {
+            if (de.is_regular_file (e2) && wildMatch (m.c_str(), de.path().filename().string().c_str()))
+                files.push_back (de.path().string());
+        }
+        catch (const std::system_error&) {} // a name the plugin's ANSI strings can't hold
     };
     if ((flags & 0x08) != 0)
         for (fs::recursive_directory_iterator it (fs::path (folder), ec), end; ! ec && it != end; it.increment (ec)) consider (*it);
@@ -711,6 +727,7 @@ public:
         info_.isGenerator = (info_.flags & FPF_Generator) != 0;
         info_.isDemo = (info_.flags & FPF_DemoVersion) != 0;
         info_.numParams = numParamsOverride;
+        detectParamScale();
         if (std::getenv ("FRUITCASE_TRACE") != nullptr) // for disassembling a plugin's note handling
             for (int slot = 0; slot < 24; ++slot)
             {
@@ -928,9 +945,29 @@ public:
         return buf;
     }
 
+    // Older plugins (GMS, Morphine, Minisynth, Toxic Biohazard) take REC_FromMIDI values on the SDK's 0..65536 scale
+    // instead of 0..2^30. For them 65536 translates to the maximum (256) and 2^30 overflows to a negative number.
+    void detectParamScale()
+    {
+        int seen = 0, old = 0;
+        for (int i = 0; i < numParamsOverride && seen < 16; ++i)
+        {
+            if (paramIsFloat (i)) continue;
+            int lo = 0, mid = 0, hi = 0;
+            if (! FC_GUARD ("ProcessParam", lo = plug->ProcessParam (i, 0, REC_FromMIDI);
+                                            mid = plug->ProcessParam (i, kFromMidiMaxOld, REC_FromMIDI);
+                                            hi = plug->ProcessParam (i, kFromMidiMax, REC_FromMIDI)))
+                return;
+            if (hi == lo) continue;
+            ++seen;
+            if (mid > lo && hi < lo) ++old;
+        }
+        if (seen > 0 && old == seen) { fromMidiMax = kFromMidiMaxOld; log ("parameters use the old 0..65536 scale"); }
+    }
+
     void setParamNormalized (int index, float v) override
     {
-        const int midi = (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * kFromMidiMax);
+        const int midi = (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * fromMidiMax);
         FC_GUARD ("ProcessParam", plug->ProcessParam (index, midi, REC_FromMIDI | REC_UpdateValue | REC_UpdateControl));
     }
 
@@ -950,7 +987,7 @@ public:
 
     float paramNormalized (int index) const override
     {
-        // REC_FromMIDI without REC_UpdateValue translates 0..kFromMidiMax to the plugin's raw range
+        // REC_FromMIDI without REC_UpdateValue translates 0..fromMidiMax to the plugin's raw range
         // without applying it. Map the current raw value back linearly through the endpoints.
         const bool isFloat = paramIsFloat (index);
         auto asNum = [isFloat] (std::int32_t raw) {
@@ -961,7 +998,7 @@ public:
         };
         int rlo = 0, rhi = 0;
         if (! FC_GUARD ("ProcessParam", rlo = plug->ProcessParam (index, 0, REC_FromMIDI);
-                                        rhi = plug->ProcessParam (index, kFromMidiMax, REC_FromMIDI)))
+                                        rhi = plug->ProcessParam (index, fromMidiMax, REC_FromMIDI)))
             return -1.0f;
         const double lo = asNum (rlo), hi = asNum (rhi);
         const double cur = asNum (paramRawValue (index));
@@ -982,6 +1019,11 @@ public:
         allNotesOff();
         FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, FALSE));
         return true;
+    }
+
+    void loadFile (const std::string& path) override
+    {
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_LoadFile, 0, (intptr_t) path.c_str()));
     }
 
     bool openEditor (void* parent) override
@@ -1184,6 +1226,7 @@ private:
     bool wantIdle = true;
     std::atomic<bool> wantMidiIn { false }; // FHD_WantMIDIInput
     int latency = 0;
+    int fromMidiMax = kFromMidiMax; // full scale of REC_FromMIDI for this plugin
     int numParamsOverride = -1;
     float bendCents = 0.0f;
     Transport transport;

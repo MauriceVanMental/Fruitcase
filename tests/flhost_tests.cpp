@@ -51,10 +51,11 @@ int main()
     addPlugin (root, "Generators", "FPC");
     addPlugin (root, "Generators", "Fruity DrumSynth Live");
     addPlugin (root, "Generators", "FL Studio Mobile");
+    addPlugin (root, "Generators", "Wasp XT");
     addPlugin (root, "Effects", "Fruity Reeverb 2");
 
     const auto all = scanPlugins (root);
-    CHECK (all.size() == 6);
+    CHECK (all.size() == 7);
 
     // Normal plugins: shown and restorable.
     for (auto id : { "Sytrus", "Fruity Reeverb 2" })
@@ -66,6 +67,9 @@ int main()
         if (auto e = find (all, id)) { CHECK (e->unsupportedReason.empty()); CHECK (e->restorable); }
         else CHECK (! "plugin missing from scan");
 
+    // Placeholders without a 64-bit version: hidden, but a project that has one still loads and keeps its data.
+    if (auto e = find (all, "Wasp XT")) { CHECK (! e->unsupportedReason.empty()); CHECK (e->restorable); }
+    else CHECK (false);
     // Mobile: hidden and never loaded.
     if (auto e = find (all, "FL Studio Mobile")) { CHECK (! e->unsupportedReason.empty()); CHECK (! e->restorable); }
     else CHECK (! "plugin missing from scan");
