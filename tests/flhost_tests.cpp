@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugin scanning against a fake FL install: the hidden list and missing plugins. No FL Studio needed.
 #include "flhost/FlInstall.h"
+#include "flhost/TransistorBass.h"
 #include "flhost/HostedPlugin.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 
 namespace fs = std::filesystem;
@@ -27,6 +30,26 @@ static void addPlugin (const fs::path& root, const char* kind, const char* name)
     const auto dir = root / "Plugins" / "Fruity" / kind / name;
     fs::create_directories (dir);
     std::ofstream (dir / (std::string (name) + "_x64" PLUGIN_EXT)) << "x";
+}
+
+// Transistor Bass gets what Fruit2Live gives it; no other plugin does.
+static void testTransistorBass()
+{
+    namespace tb = transistorbass;
+    CHECK (tb::matches ("Transistor Bass") && ! tb::matches ("Sytrus") && ! tb::matches ("Harmor") && ! tb::matches (""));
+    CHECK (tb::pitchCents (48) == 0.0f && tb::pitchCents (60) == 1200.0f);
+    CHECK (tb::songTime (0, 2.0, 120.0) == 2.0);
+    CHECK (tb::songTime (0x80000000, 2.0, 120.0) == 2.0); // GT_LocalTime is a flag, not a format
+    CHECK (tb::songTime (1, 2.0, 120.0) == 1000.0);
+    CHECK (tb::songTime (4, 2.0, 120.0) == 192.0);
+    const auto bits = (std::int32_t) tb::timeMultiplier();
+    float speed = 0.0f;
+    std::memcpy (&speed, &bits, sizeof speed);
+    CHECK (speed == 1.0f);
+    CHECK (tb::saturate (0.0f) == 0.0f && tb::saturate (4.0f) < 1.0f && tb::saturate (-4.0f) > -1.0f);
+    float l = 0.0f, r = 0.0f;
+    tb::computeLRVol (l, r, 0.0f, 1.0f);
+    CHECK (std::abs (l - r) < 1.0e-6f && std::abs (l * l + r * r - 1.0f) < 1.0e-6f);
 }
 
 static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const char* id)
@@ -150,5 +173,7 @@ int main()
 
     fs::remove_all (root, ec);
     std::printf (failures == 0 ? "all flhost tests passed\n" : "%d failure(s)\n", failures);
+    testTransistorBass();
+
     return failures == 0 ? 0 : 1;
 }
