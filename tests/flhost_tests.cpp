@@ -67,7 +67,7 @@ int main()
         if (auto e = find (all, id)) { CHECK (e->unsupportedReason.empty()); CHECK (e->restorable); }
         else CHECK (! "plugin missing from scan");
 
-    // Placeholders without a 64-bit version: hidden, but a project that has one still loads and keeps its data.
+    // Placeholders without a 64-bit version: hidden, but a project that has one still opens.
     if (auto e = find (all, "Wasp XT")) { CHECK (! e->unsupportedReason.empty()); CHECK (e->restorable); }
     else CHECK (false);
     // Mobile: hidden and never loaded.

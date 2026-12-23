@@ -56,7 +56,8 @@ move them back up afterwards. See the [changelog](CHANGELOG.md).
 
 Known limitations:
 * An FL plugin that crashes can take the DAW down with it. Save often.
-* Some instruments may stay silent: Sawer, Sakura, Minisynth, Wasp, Wasp XT, GMS and Morphine.
+* Some instruments stay silent in v0.1.1: Sawer, Sakura, Minisynth, GMS and Morphine (fixed in the next version).
+  Wasp and Wasp XT can't work: they have no 64-bit version.
 * The mod wheel and other MIDI controllers only reach FL plugins that read MIDI themselves (Fruity LSD, Pitcher).
   For the others, map the controller to a Fruitcase parameter in your DAW, like "Link to controller" in FL.
 * Undo (Ctrl+Z) in Ableton: several moves of the same FL knob in a row are undone together as one step.

@@ -335,6 +335,26 @@ int main (int argc, char** argv)
             float* out[] = { l.data() + from, r.data() + from };
             if (len > 0) plug->process (nullptr, out, 2, len);
         };
+        // A song playing without a break, with a note in the middle of every 8th block: the plugin must not be told
+        // that the position jumped (once is right: at the start).
+        flhost::Transport song;
+        song.playing = true;
+        song.ppqPosition = 16.0;
+        const int jumpsBefore = plug->songJumpsSent();
+        for (int b = 0; b < 160; ++b)
+        {
+            plug->setTransport (song);
+            if (b % 8 == 0)
+            {
+                render (0, block / 2);
+                plug->noteOn (testNote, 0.8f, 0);
+                render (block / 2, block - block / 2);
+            }
+            else render (0, block);
+            if (b % 8 == 4) plug->noteOff (testNote, 0);
+            song.ppqPosition += block * song.tempo / (60.0 * sr);
+        }
+        std::printf ("song position jumps in a steady song with 20 notes: %d (1 expected)\n", plug->songJumpsSent() - jumpsBefore);
         std::printf ("reported latency: %d samples\n", plug->latencySamples());
         for (int at : { 0, 1, 37, 100, 255, 256, 400, 511 })
         {

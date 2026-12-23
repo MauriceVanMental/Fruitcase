@@ -773,7 +773,11 @@ public:
     {
         if (std::abs (t.tempo - transport.tempo) > 1e-6) sendTempo (t.tempo);
         if (t.playing != transport.playing) FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetPlaying, 0, t.playing ? 1 : 0));
-        if (std::abs (t.ppqPosition - expectedPpq) > 0.01) FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SongPosChanged, 0, 0));
+        if (std::abs (t.ppqPosition - expectedPpq) > 0.01)
+        {
+            ++songJumps;
+            FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SongPosChanged, 0, 0));
+        }
         transport = t;
         host.ppq = t.ppqPosition;
     }
@@ -873,10 +877,18 @@ public:
             if (v.used) { endVoice (v); v = Voice {}; }
     }
 
+    // The DAW gives the position once per block, but a block is rendered in pieces (one per MIDI event).
+    void advanceSong (int samples)
+    {
+        if (transport.playing) host.ppq = host.ppq.load() + samples * transport.tempo / (60.0 * sampleRate);
+        expectedPpq = host.ppq;
+    }
+
     void process (const float* const* in, float* const* out, int numCh, int n) override
     {
         if (crashed.load() || ! host.gate.beginRender())
         {
+            advanceSong (n); // the song goes on while the plugin is busy
             for (int c = 0; c < numCh; ++c) std::fill (out[c], out[c] + n, 0.0f);
             return;
         }
@@ -923,8 +935,8 @@ public:
             }
             host.currentBuffer = nullptr;
             done += len;
+            advanceSong (len);
         }
-        expectedPpq = transport.ppqPosition + (transport.playing ? n * transport.tempo / (60.0 * sampleRate) : 0.0);
         finishKilledVoices();
         deliverDelayedMessages();
     }
@@ -1074,6 +1086,7 @@ public:
     }
 
     int latencySamples() const override { return latency; }
+    int songJumpsSent() const override { return songJumps; }
 
     // --- called by Host
     intptr_t hostDispatcher (intptr_t id, intptr_t index, intptr_t value);
@@ -1226,6 +1239,7 @@ private:
     bool wantIdle = true;
     std::atomic<bool> wantMidiIn { false }; // FHD_WantMIDIInput
     int latency = 0;
+    int songJumps = 0;
     int fromMidiMax = kFromMidiMax; // full scale of REC_FromMIDI for this plugin
     int numParamsOverride = -1;
     float bendCents = 0.0f;

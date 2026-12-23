@@ -7,6 +7,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Notes played at the moment the DAW saved the project or a preset was loading could get lost or hang. They are now
   played as soon as the plugin is ready.
+- Arpeggiators, sequencers and tempo-synced effects could restart or drift: almost every note made Fruitcase tell the
+  plugin that the song position had jumped.
+- Sawer, Sakura, Minisynth, GMS and Morphine play.
+- The preset menus inside GMS, Morphine, Sawer, Sakura and Minisynth list FL's factory presets and your own.
+- DAW automation of GMS, Morphine, Minisynth and Toxic Biohazard jumped to the maximum instead of following the curve.
+
+### Changed
+- Wasp and Wasp XT are no longer in the plugin list: they have no 64-bit version, and FL Studio 2026 only ships a
+  placeholder for them. Projects that contain one still open.
 
 ## [0.1.1] - 2026-12-23
 ### Fixed

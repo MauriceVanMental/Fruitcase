@@ -76,6 +76,7 @@ public:
     virtual void midiIn (int status, int data1, int data2) = 0;
     // As if the file (ANSI path) had been dropped on the plugin; how plugins with their own preset format load one.
     virtual void loadFile (const std::string&) {}
+    virtual int songJumpsSent() const { return 0; } // diagnostics: how often the plugin was told the song position jumped
     virtual void allNotesOff() = 0;
     // Generators: fills out (adds nothing; output is replaced). Effects: in -> out (may alias).
     virtual void process (const float* const* in, float* const* out, int numChannels, int numSamples) = 0;
