@@ -9,6 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   make up for it, move them back up after updating.
 - Notes for plugins that use FL's older note format (SimSynth, Fruity DrumSynth Live).
 - FPC finds its factory samples.
+- Held notes could keep sounding after the DAW stopped (Kepler).
 
 ### Added
 - FL Keys, FPC and Fruity DrumSynth Live play and are in the plugin list. A new one starts with its default preset.

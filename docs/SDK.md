@@ -85,6 +85,8 @@ consequences:
 - **`GetOutBuffer` must return a buffer to generators**: FPC adds all its pads to it and crashes on null.
   Fruitcase has one stereo output, so every index is the block being rendered.
 - Diagnostics: `flprobe --note N` plays a chosen note; `FRUITCASE_TRACE=1` also logs the plugin's vtable offsets.
+- **Release a voice before killing it.** Kepler keeps sounding forever when a held voice gets `Voice_Kill` without
+  `Voice_Release` first (Ableton's stop sends "all notes off"). Sytrus, Harmor and 3x Osc go silent either way.
 - **Kill every voice before `DestroyObject`.** Sytrus destroyed with a voice still alive shows a modal
   "Debug: If you see this, it's a bug, contact us. (ReleaseBLShapes)" box from its destructor (the per-instance
   band-limited shape list is not empty). pluginval hit it on every teardown after its MIDI tests. The host

@@ -851,7 +851,7 @@ public:
     void allNotesOff() override
     {
         for (auto& v : voices)
-            if (v.used) { FC_GUARD ("Voice_Kill", plug->Voice_Kill (v.handle)); v = Voice {}; }
+            if (v.used) { endVoice (v); v = Voice {}; }
     }
 
     void process (const float* const* in, float* const* out, int numCh, int n) override
@@ -1063,6 +1063,17 @@ private:
         transport.tempo = bpm;
     }
 
+    // Ends a voice at once. Release comes first, as in FL: Kepler keeps sounding forever when a held voice is
+    // killed without it.
+    void endVoice (Voice& v)
+    {
+        if (! v.released) FC_GUARD ("Voice_Release", plug->Voice_Release (v.handle));
+        v.released = true;
+        // The plugin may have ended the voice itself, with its handle already freed: don't kill it twice.
+        if (v.killRequested && ! pendingKillHandle[(size_t) (&v - voices.data())]) return;
+        FC_GUARD ("Voice_Kill", plug->Voice_Kill (v.handle));
+    }
+
     Voice* allocVoice()
     {
         Voice* oldest = nullptr;
@@ -1072,7 +1083,7 @@ private:
             if (oldest == nullptr || v.age < oldest->age) oldest = &v;
         }
         // All slots busy: steal the oldest voice.
-        FC_GUARD ("Voice_Kill", plug->Voice_Kill (oldest->handle));
+        endVoice (*oldest);
         *oldest = Voice {};
         oldest->used = true;
         oldest->age = ++voiceClock;
