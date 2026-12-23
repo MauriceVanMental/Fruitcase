@@ -75,6 +75,9 @@ consequences:
   their render methods are abstract and raise Delphi's "Abstract Error". Effects pass audio through.
 - **`TriggerVoice` may return `FVH_Null` (-1)** when the plugin refuses a note (FL Keys before its
   wavetables load, empty FPC pads). The handle must never be passed back (FL Keys crashed reading -1+0x54).
+- **Voice pitch is in cents from middle C**: `TVoiceParams` pitch 0 is MIDI note 60 (FL's C5), 100 per semitone. The
+  header only says "in cents". Sending `note * 100` plays everything five octaves too high (measured: note 60 at
+  8372 Hz instead of 261.6 Hz). `flprobe --note N --wav x.wav` plays a chosen note.
 - **Kill every voice before `DestroyObject`.** Sytrus destroyed with a voice still alive shows a modal
   "Debug: If you see this, it's a bug, contact us. (ReleaseBLShapes)" box from its destructor (the per-instance
   band-limited shape list is not empty). pluginval hit it on every teardown after its MIDI tests. The host

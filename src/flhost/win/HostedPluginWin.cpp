@@ -750,7 +750,7 @@ public:
         if (v == nullptr) return;
         v->note = note; v->channel = channel;
         auto& p = v->params;
-        p.InitLevels = { 0.0f, std::clamp (velocity, 0.0f, 1.0f), (float) (note * 100), 0.0f, 0.0f };
+        p.InitLevels = { 0.0f, std::clamp (velocity, 0.0f, 1.0f), voicePitchCents (note), 0.0f, 0.0f };
         p.FinalLevels = p.InitLevels;
         p.FinalLevels.Pitch += bendCents;
         TVoiceHandle h = 0;

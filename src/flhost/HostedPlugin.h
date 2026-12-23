@@ -43,6 +43,9 @@ struct HostCallbacks
     std::function<int (const std::string& title, const std::string& text, int flags)> messageBox;
 };
 
+// An FL voice's pitch in cents counts from middle C (MIDI note 60, FL's C5), not from MIDI note 0.
+constexpr float voicePitchCents (int midiNote) { return (float) ((midiNote - 60) * 100); }
+
 class HostedPlugin
 {
 public:

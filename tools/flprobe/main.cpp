@@ -143,6 +143,7 @@ int main (int argc, char** argv)
     int presetSteps = 0, cycles = 0;
     std::vector<double> rates; // --rates: re-prepare at each, as a validator does (pluginval: 22050,...,1234567.8)
     int showParams = 12;
+    int testNote = 60;
     bool withEditor = false, showPopups = false, newInstance = false, holdNote = false;
     for (int i = 1; i < argc; ++i)
     {
@@ -157,6 +158,7 @@ int main (int argc, char** argv)
         else if (a == "--new") newInstance = true; // like picking the plugin in Fruitcase: FL's default preset
         else if (a == "--presets" && i + 1 < argc) presetSteps = std::atoi (argv[++i]);
         else if (a == "--params" && i + 1 < argc) showParams = std::atoi (argv[++i]);
+        else if (a == "--note" && i + 1 < argc) testNote = std::atoi (argv[++i]); // MIDI note to play (default 60)
         else if (a == "--hold") holdNote = true; // a note still sounds when the plugin is destroyed
         else if (a == "--cycle" && i + 1 < argc) cycles = std::atoi (argv[++i]); // instances created+destroyed first
         else if (a == "--rates" && i + 1 < argc)
@@ -266,9 +268,9 @@ int main (int argc, char** argv)
         std::vector<float> l (block), r (block);
         float* out[] = { l.data(), r.data() };
         const float* in[] = { l.data(), r.data() };
-        if (info.isGenerator) plug->noteOn (60, 0.8f, 0);
+        if (info.isGenerator) plug->noteOn (testNote, 0.8f, 0);
         for (int b = 0; b < 8; ++b) plug->process (info.isGenerator ? nullptr : in, out, 2, block);
-        if (info.isGenerator) plug->noteOff (60, 0);
+        if (info.isGenerator) plug->noteOff (testNote, 0);
         plug->idle(); pump();
         std::printf ("rate %.4f: ok%s\n", rate, plug->isCrashed() ? "  CRASHED" : "");
     }
@@ -316,13 +318,13 @@ int main (int argc, char** argv)
             plug->restoreState (p->pluginData);
             pump(); plug->idle(); pump();
             float pk = 0.0f;
-            if (info.isGenerator) plug->noteOn (60, 0.8f, 0);
+            if (info.isGenerator) plug->noteOn (testNote, 0.8f, 0);
             for (int b = 0; b < 40; ++b)
             {
                 plug->process (nullptr, out, 2, block);
                 for (int i = 0; i < block; ++i) pk = std::max ({ pk, std::abs (l[i]), std::abs (r[i]) });
             }
-            if (info.isGenerator) plug->noteOff (60, 0);
+            if (info.isGenerator) plug->noteOff (testNote, 0);
             std::printf ("  preset %2d %-30s peak %.4f%s\n", k, presets[(size_t) k].name.c_str(), pk, plug->isCrashed() ? "  CRASHED" : "");
         }
     }
@@ -338,8 +340,8 @@ int main (int argc, char** argv)
     if (delayEnv) Sleep ((DWORD) std::atoi (delayEnv));
     for (int pos = 0; pos < noteAt + sr * 2; pos += block)
     {
-        if (info.isGenerator && pos >= noteAt && pos - block < noteAt) plug->noteOn (60, 0.8f, 0);
-        if (info.isGenerator && pos >= noteAt + sr && pos - block < noteAt + sr) plug->noteOff (60, 0);
+        if (info.isGenerator && pos >= noteAt && pos - block < noteAt) plug->noteOn (testNote, 0.8f, 0);
+        if (info.isGenerator && pos >= noteAt + sr && pos - block < noteAt + sr) plug->noteOff (testNote, 0);
         for (int i = 0; i < block; ++i) { inL[i] = inR[i] = 0.3f * (float) std::sin (phase); phase += 2 * 3.14159265 * 220 / sr; }
         t.ppqPosition = pos * 2.0 / sr; // 120 BPM
         plug->setTransport (t);
@@ -390,7 +392,7 @@ int main (int argc, char** argv)
         // Destroy with a voice still sounding, as a validator or a DAW closing mid-note may.
         std::vector<float> l (block), r (block);
         float* out[] = { l.data(), r.data() };
-        plug->noteOn (60, 0.8f, 0);
+        plug->noteOn (testNote, 0.8f, 0);
         for (int b = 0; b < 8; ++b) plug->process (nullptr, out, 2, block);
         std::printf ("note held\n");
     }

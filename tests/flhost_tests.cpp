@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plugin scanning against a fake FL install: the hidden list and missing plugins. No FL Studio needed.
 #include "flhost/FlInstall.h"
+#include "flhost/HostedPlugin.h"
 
 #include <cstdio>
 #include <fstream>
@@ -36,6 +37,11 @@ static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const cha
 
 int main()
 {
+    // Voice pitch: middle C is 0 cents, 100 per semitone.
+    CHECK (voicePitchCents (60) == 0.0f);
+    CHECK (voicePitchCents (72) == 1200.0f);
+    CHECK (voicePitchCents (0) == -6000.0f);
+
     const auto root = fs::temp_directory_path() / "fruitcase_flhost_tests";
     std::error_code ec;
     fs::remove_all (root, ec);

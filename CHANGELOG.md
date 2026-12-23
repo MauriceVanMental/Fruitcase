@@ -4,6 +4,9 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- FL instruments played every note five octaves too high. Middle C is now middle C. If you moved your notes down to
+  make up for it, move them back up after updating.
 
 ## [0.1.0] - 2026-12-15
 ### Added
