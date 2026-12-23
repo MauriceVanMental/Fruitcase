@@ -10,7 +10,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Arpeggiators, sequencers and tempo-synced effects could restart or drift: almost every note made Fruitcase tell the
   plugin that the song position had jumped.
 - Sawer, Sakura, Minisynth, GMS and Morphine play.
-- The preset menus inside GMS, Morphine, Sawer, Sakura and Minisynth list FL's factory presets and your own.
 - DAW automation of GMS, Morphine, Minisynth and Toxic Biohazard jumped to the maximum instead of following the curve.
 
 ### Changed
