@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 ### Fixed
+- FLEX presets from the newer packs (Core 808s, Core Synths) have sound. They were silent, and so was every preset picked
+  after one of them.
 - FLEX shows the sound packs you downloaded in FL Studio. It uses FL Studio's own FLEX folder now, so packs and favourites are
   the same in both; packs downloaded with FLEX in Fruitcase are moved there. Bought packs aren't tested yet.
 

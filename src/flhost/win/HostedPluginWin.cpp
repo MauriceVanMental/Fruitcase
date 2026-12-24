@@ -867,6 +867,10 @@ public:
         sendTempo (transport.tempo);
         // As FL does for every channel (0 = no limit). Without it some synths allow no voices at all and stay silent.
         if (info_.isGenerator) FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_MaxPoly, 0, 0));
+        // FL also tells every channel its volume. FLEX's newer engine (.flex2pack) starts at zero: without this its presets, and
+        // all others picked after one, are silent. Full volume leaves FLEX's older packs as they are. Only for FLEX: FL Slayer
+        // would play twice as loud as in projects made before.
+        if (info_.shortName == "FLEX") FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_MIDI_Vol, 127, (int) bitsOf (1.0f)));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ProcessMode, 0, offline ? (PM_HQ_NonRealtime | PM_IsRendering) : PM_Normal));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1));
     }

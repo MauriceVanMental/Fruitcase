@@ -124,6 +124,9 @@ consequences:
   starting with `%FLStudioFactoryData%\` are relative to FL's own folder (FPC's samples).
 - **`FHD_CheckProdCode` (26)** is the licence query (e.g. product 37040 for Sytrus). It's answered 0
   and never faked, so plugins report their own demo status (`FPF_DemoVersion`).
+- **`FPE_MIDI_Vol`** (channel volume, 0..127 plus the level as a float): FLEX's `.flex2pack` engine starts at zero volume and
+  stays silent until it's sent; then the other packs are silent too. Fruitcase sends FLEX full volume (1.0), which leaves its
+  older packs unchanged. Other plugins don't get it: FL Slayer plays twice as loud with it.
 - Other ids seen and answered 0: 9, 23, 28, 33, 35 (`SetUID`), 38, 48, 50, 67, 73, 86
   (`GetTranslationMoFile`), 88, 92, 93. Names for 60–87 are in Dplug's `types.d`.
 - Diagnostics: `FRUITCASE_TRACE=1` logs every host dispatcher call; flprobe prints stacks for Delphi
