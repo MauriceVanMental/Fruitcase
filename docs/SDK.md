@@ -37,8 +37,8 @@ consequences:
     FLEX, FL Studio Mobile). Without it Newtone/Newtime failed with "Unable to create directory []".
   - **2** `FindFiles(id, const char* sub, const char* exts, list, int flags, int, void*) -> BOOL`.
     `exts` like `.WTI`, several joined with `|`. `list` is a plugin object (`TSearchDirStringList`)
-    whose vtable slot 0 is `Add(this, const char* name, void* data)`. Flags (inferred): `0x40` names
-    relative to the folder (else full paths), `0x04` strip the extension, `0x08` include subfolders.
+    whose vtable slot 0 is `Add(this, const char* name, void* data)`. Flags (inferred): `0x40` or `0x80`
+    names relative to the folder (else full paths; ZGameEditor lists its effects with `0x8b`), `0x04` strip the extension, `0x08` include subfolders.
     Users: FL Keys (wavetable list), Fruity DrumSynth Live, ZGameEditor Visualizer.
   - **3** `EnumFiles(id, const char* sub, const char* mask, int attrMask, cb, int, int flags)`, mask
     like `*.ini`. `cb` vtable slot 0 is `OnFile(this, void*, const char* name, const char* folder,

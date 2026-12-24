@@ -351,10 +351,11 @@ intptr_t findFiles (void*, intptr_t id, const char* sub, const char* exts, void*
         p = q + 1;
     }
 
-    // Flag bits inferred from callers: 0x40 = names only (else full path), 0x04 = strip the extension,
+    // Flag bits inferred from callers: 0x40 = names only, 0x80 = path relative to the folder (ZGameEditor puts the folder
+    // back in front of it, so a full path made every effect fail to load), else full path; 0x04 = strip the extension,
     // 0x08 = include subfolders (ZGameEditor's effects and Dashboard's artwork live in subfolders; every
     // caller seen passes it, and none of their folders have matches deeper down that would be wrong).
-    const bool nameOnly = (flags & 0x40) != 0, stripExt = (flags & 0x04) != 0, recursive = (flags & 0x08) != 0;
+    const bool relative = (flags & (0x40 | 0x80)) != 0, stripExt = (flags & 0x04) != 0, recursive = (flags & 0x08) != 0;
     std::vector<std::string> names;
     std::error_code ec;
     auto consider = [&] (const fs::directory_entry& de) {
@@ -363,7 +364,7 @@ intptr_t findFiles (void*, intptr_t id, const char* sub, const char* exts, void*
         std::string ext = de.path().extension().string();
         for (auto& c : ext) c = (char) std::tolower ((unsigned char) c);
         if (! wanted.empty() && std::find (wanted.begin(), wanted.end(), ext) == wanted.end()) return;
-        fs::path p = nameOnly ? de.path().lexically_relative (fs::path (dir)) : de.path();
+        fs::path p = relative ? de.path().lexically_relative (fs::path (dir)) : de.path();
         if (stripExt) p.replace_extension();
         names.push_back (p.string());
     };
