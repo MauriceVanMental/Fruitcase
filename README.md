@@ -44,7 +44,7 @@ off in the **...** menu.
 * Pick an FL plugin from the list at the top. Its own editor opens below.
 * Browse FL's presets with the preset menu or the arrows. **Save** writes a preset to FL's user preset
   folder, so FL Studio sees it too.
-* Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 64 per
+* Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 128 per
   plugin, in the order you first touch them).
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.

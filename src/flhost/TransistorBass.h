@@ -13,8 +13,8 @@ namespace fruitcase::flhost::transistorbass
 
 inline bool matches (const std::string& longName) { return longName.find ("Transistor") != std::string::npos; }
 
-// Both pitches of a voice, in cents: one octave above the other plugins' (voicePitchCents).
-constexpr float pitchCents (int midiNote) { return (float) ((midiNote - 48) * 100); }
+// Both pitches of a voice, in cents from middle C: the same octave as the other plugins' (voicePitchCents).
+constexpr float pitchCents (int midiNote) { return (float) ((midiNote - 60) * 100); }
 
 // Soft saturation of the output: rounds off the peaks of the resonance instead of letting them clip.
 inline float saturate (float x) { return std::tanh (x); }

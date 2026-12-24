@@ -38,7 +38,7 @@ static void testTransistorBass()
 {
     namespace tb = transistorbass;
     CHECK (tb::matches ("Transistor Bass") && ! tb::matches ("Sytrus") && ! tb::matches ("Harmor") && ! tb::matches (""));
-    CHECK (tb::pitchCents (48) == 0.0f && tb::pitchCents (60) == 1200.0f);
+    CHECK (tb::pitchCents (60) == 0.0f && tb::pitchCents (72) == 1200.0f);
     CHECK (tb::songTime (0, 2.0, 120.0) == 2.0);
     CHECK (tb::songTime (0x80000000, 2.0, 120.0) == 2.0); // GT_LocalTime is a flag, not a format
     CHECK (tb::songTime (1, 2.0, 120.0) == 1000.0);

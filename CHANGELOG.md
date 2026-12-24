@@ -11,8 +11,7 @@ Everything in this section except the icon was contributed by [davidcito303](htt
 - An icon for the installer and the plugins.
 
 ### Changed
-- Transistor Bass gets its own handling of pitch, tempo, song time and panning, and a soft saturation of its output. It
-  now plays one octave higher than in 0.1.2, so existing projects that use it sound an octave higher.
+- Transistor Bass gets its own handling of pitch, tempo, song time and panning, and a soft saturation of its output.
 - 128 automation slots instead of 64, so Ableton no longer fills its device panel with empty ones. To add a knob to the
   panel, switch on "Configure" there and move the knob in the plugin. Existing projects
   keep their assigned knobs. If you open a project saved with this version in 0.1.2 or older, the knobs aren't
