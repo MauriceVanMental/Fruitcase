@@ -87,6 +87,7 @@ static void testPianoNotes()
 int main()
 {
     testPianoNotes();
+    testTransistorBass();
 
     // Voice pitch: middle C is 0 cents, 100 per semitone. The key counts from MIDI note 0.
     CHECK (voiceKeyCents (60) == 6000.0f);
@@ -201,7 +202,5 @@ int main()
 
     fs::remove_all (root, ec);
     std::printf (failures == 0 ? "all flhost tests passed\n" : "%d failure(s)\n", failures);
-    testTransistorBass();
-
     return failures == 0 ? 0 : 1;
 }
