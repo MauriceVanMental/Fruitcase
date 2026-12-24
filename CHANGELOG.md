@@ -4,6 +4,8 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.3] - 2026-12-24
 Clicking the piano, the Transistor Bass work, the 128 slots and the fix for short gaps were contributed by
 [davidcito303](https://github.com/davidcito303). Thank you!
 
@@ -79,7 +81,8 @@ Clicking the piano, the Transistor Bass work, the 128 slots and the fix for shor
 - Only knob-style FL parameters can be undone in the DAW. Edits that aren't parameters (envelope and
   curve drawing, sample loads) are part of the plugin's saved state but not of the DAW's undo history.
 
-[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/MauriceVanMental/Fruitcase/releases/tag/v0.1.0

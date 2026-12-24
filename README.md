@@ -45,16 +45,17 @@ off in the **...** menu.
 * Browse FL's presets with the preset menu or the arrows. **Save** writes a preset to FL's user preset
   folder, so FL Studio sees it too.
 * Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 128 per
-  plugin, in the order you first touch them).
+  plugin, in the order you first touch them). In Ableton, switch on **Configure** in the device panel first, then move
+  the knob, to add it to the panel.
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.
 
 ## Status (2026-12-24)
-Beta: the current version is v0.1.2. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
+Beta: the current version is v0.1.3. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
 
 v0.1.0 played FL instruments five octaves too high, so please update. If you moved your notes down to make up for it,
-move them back up afterwards. See the [changelog](CHANGELOG.md), which also lists what is on `main` but not released yet.
+move them back up afterwards. See the [changelog](CHANGELOG.md) for what changed.
 
 Known limitations:
 * An FL plugin that crashes can take the DAW down with it. Save often.
@@ -63,6 +64,7 @@ Known limitations:
   sound: when you reopen the project, they start with their default sound. That's a limit of the plugin's demo.
 * The mod wheel and other MIDI controllers only reach FL plugins that read MIDI themselves (Fruity LSD, Pitcher).
   For the others, map the controller to a Fruitcase parameter in your DAW, like "Link to controller" in FL.
+* ZGameEditor Visualizer's picture can go black after playing for a while.
 * Undo (Ctrl+Z) in Ableton: several moves of the same FL knob in a row are undone together as one step.
 * macOS isn't supported yet.
 
