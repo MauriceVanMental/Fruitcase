@@ -2,6 +2,7 @@
 // Plugin scanning against a fake FL install: the hidden list and missing plugins. No FL Studio needed.
 #include "flhost/FlInstall.h"
 #include "flhost/HostedPlugin.h"
+#include "flhost/PluginPianoNotes.h"
 
 #include <cstdio>
 #include <fstream>
@@ -35,8 +36,35 @@ static const FlPluginEntry* find (const std::vector<FlPluginEntry>& v, const cha
     return nullptr;
 }
 
+// Notes from the piano in an FL plugin's window come out in order, with the colour removed.
+static void testPianoNotes()
+{
+    PluginPianoNotes notes;
+    PianoNote n;
+    CHECK (! notes.pop (n));
+    notes.noteOn (60 | (3 << 16), 90);
+    notes.noteOn (61, -1); // no velocity given
+    notes.noteOff (60);
+    notes.noteOnOff (62, 200);
+    notes.noteOnOff (62, 0);
+    notes.noteOn (500, 90); // not a key
+    CHECK (notes.pop (n) && n.note == 60 && n.velocity == 90);
+    CHECK (notes.pop (n) && n.note == 61 && n.velocity == 100);
+    CHECK (notes.pop (n) && n.note == 60 && n.velocity == 0);
+    CHECK (notes.pop (n) && n.note == 62 && n.velocity == 127);
+    CHECK (notes.pop (n) && n.note == 62 && n.velocity == 0);
+    CHECK (! notes.pop (n));
+
+    for (int i = 0; i < 1000; ++i) notes.noteOn (60, 100); // never overwrites unread notes
+    int count = 0;
+    while (notes.pop (n)) ++count;
+    CHECK (count == 255);
+}
+
 int main()
 {
+    testPianoNotes();
+
     // Voice pitch: middle C is 0 cents, 100 per semitone. The key counts from MIDI note 0.
     CHECK (voiceKeyCents (60) == 6000.0f);
     CHECK (voicePitchCents (60) == 0.0f);

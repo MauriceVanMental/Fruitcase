@@ -13,6 +13,7 @@
 #include <fp_plugclass.h>
 
 #include "../HostedPlugin.h"
+#include "../PluginPianoNotes.h"
 
 #include <algorithm>
 #include <array>
@@ -857,7 +858,7 @@ public:
         switch (eventId)
         {
             case FPV_GetLength:      return -1; // unknown: a DAW doesn't announce note lengths
-            case FPV_GetColor:       return v ? v->channel : 0;
+            case FPV_GetColor:       return v ? v->channel & 15 : 0;
             case FPV_GetVelocity:    return bits (v ? v->velocity : 0.0f);
             case FPV_GetRelVelocity: return bits (0.5f);
             case FPV_GetRelTime:     return bits (1.0f);
@@ -885,6 +886,18 @@ public:
         expectedPpq = host.ppq;
     }
 
+    // Audio thread. Uses a channel of its own, so releasing a key never ends the same note played by the DAW.
+    // The plugin sees it as colour 0, as in Fruit2Live (FPV_GetColor).
+    void playPianoNotes()
+    {
+        constexpr int channel = 16;
+        for (PianoNote p; pianoNotes.pop (p);)
+        {
+            noteOff (p.note, channel); // also when it's struck again without a release
+            if (p.velocity > 0) noteOn (p.note, (float) p.velocity / 127.0f, channel);
+        }
+    }
+
     void process (const float* const* in, float* const* out, int numCh, int n) override
     {
         if (crashed.load() || ! host.gate.beginRender())
@@ -894,6 +907,7 @@ public:
             return;
         }
         struct EndRender { MixGate& g; ~EndRender() { g.endRender(); } } endRender { host.gate };
+        playPianoNotes();
         int done = 0;
         while (done < n)
         {
@@ -1043,6 +1057,8 @@ public:
     bool openEditor (void* parent) override
     {
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent));
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1)); // as Fruit2Live does, for the window's piano
+        FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetFocus, 0, 1));
         editorOpen = plug->EditorHandle != nullptr;
         if (editorOpen) ShowWindow ((HWND) plug->EditorHandle, SW_SHOW);
         return editorOpen;
@@ -1240,6 +1256,7 @@ private:
     bool editorOpen = false;
     bool wantIdle = true;
     std::atomic<bool> wantMidiIn { false }; // FHD_WantMIDIInput
+    PluginPianoNotes pianoNotes;            // FHD_NoteOn, FHD_NoteOff, FHD_NoteOnOff
     int latency = 0;
     int songJumps = 0;
     int fromMidiMax = kFromMidiMax; // full scale of REC_FromMIDI for this plugin
@@ -1310,6 +1327,10 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
         case FHD_GetMainFormHandle: return 0;
         case FHD_WantIdle:          wantIdle = value != 0; return 0;
         case FHD_WantMIDIInput:     wantMidiIn = value != 0; return 0;
+        // The piano in the plugin's own window: played by the next block (playPianoNotes).
+        case FHD_NoteOn:            pianoNotes.noteOn (index, value); return 0;
+        case FHD_NoteOff:           pianoNotes.noteOff (index); return 0;
+        case FHD_NoteOnOff:         pianoNotes.noteOnOff (index, value); return 0;
         case FHD_SetNumParams:      numParamsOverride = (int) value; info_.numParams = (int) value;
                                     if (callbacks.paramNamesChanged) callbacks.paramNamesChanged();
                                     return 0;
