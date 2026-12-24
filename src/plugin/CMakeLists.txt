@@ -18,6 +18,7 @@ function(fruitcase_add_product target name code is_synth)
     juce_add_plugin(${target}
         PRODUCT_NAME "${name}"
         COMPANY_NAME "Fruitcase"
+        ICON_BIG "${PROJECT_SOURCE_DIR}/docs/images/icon.png"
         BUNDLE_ID "org.fruitcase.${target}"
         PLUGIN_MANUFACTURER_CODE Frtc
         PLUGIN_CODE ${code}

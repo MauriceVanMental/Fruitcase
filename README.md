@@ -1,5 +1,7 @@
 # Fruitcase
 
+<img src="docs/images/icon.png" alt="Fruitcase icon: a suitcase with a fruit on it" width="120">
+
 [![CI](https://github.com/MauriceVanMental/Fruitcase/actions/workflows/ci.yml/badge.svg)](https://github.com/MauriceVanMental/Fruitcase/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/MauriceVanMental/Fruitcase?include_prereleases)](https://github.com/MauriceVanMental/Fruitcase/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)

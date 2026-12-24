@@ -4,10 +4,11 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-Everything in this section was contributed by [davidcito303](https://github.com/davidcito303). Thank you!
+Everything in this section except the icon was contributed by [davidcito303](https://github.com/davidcito303). Thank you!
 
 ### Added
 - Clicking the piano inside an FL plugin's window (FL Keys, Harmor, Sawer, Sytrus, …) plays the note.
+- An icon for the installer and the plugins.
 
 ### Changed
 - Transistor Bass gets its own handling of pitch, tempo, song time and panning, and a soft saturation of its output. It

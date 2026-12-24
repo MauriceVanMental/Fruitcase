@@ -35,6 +35,7 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 UninstallDisplayName=Fruitcase {#AppVersionLabel}
 UninstallDisplayIcon={uninstallexe}
+SetupIconFile=Fruitcase.ico
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
