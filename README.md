@@ -80,6 +80,13 @@ tools\build.cmd
 * [Roadmap](docs/ROADMAP.md)
 * [Changelog](CHANGELOG.md)
 
+## Credits
+Thank you to everyone who contributes to Fruitcase:
+* [davidcito303](https://github.com/davidcito303): the piano inside FL plugins' windows, Transistor Bass, fewer gaps in the
+  sound while editing a plugin, and 128 automation slots
+
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 [AGPL-3.0](LICENSE).
 

@@ -4,6 +4,20 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+Everything in this section was contributed by [davidcito303](https://github.com/davidcito303). Thank you!
+
+### Added
+- Clicking the piano inside an FL plugin's window (FL Keys, Harmor, Sawer, Sytrus, …) plays the note.
+
+### Changed
+- Transistor Bass gets its own handling of pitch, tempo, song time and panning, and a soft saturation of its output. It
+  now plays one octave higher than in 0.1.2, so existing projects that use it sound an octave higher.
+- 128 automation slots instead of 64, so Ableton no longer fills its device panel with empty ones. Existing projects
+  keep their assigned knobs. If you open a project saved with this version in 0.1.2 or older, the knobs aren't
+  assigned there.
+
+### Fixed
+- Short gaps in the sound while a plugin is being edited: Fruitcase now waits up to 2 ms for the plugin.
 
 ## [0.1.2] - 2026-12-23
 ### Fixed
