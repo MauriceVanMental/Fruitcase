@@ -18,7 +18,7 @@ Everything in this section except the icon was contributed by [davidcito303](htt
   assigned there.
 
 ### Fixed
-- ZGameEditor Visualizer loads its effects; it showed "Could not load effect" for every one of them.
+- ZGameEditor Visualizer shows its visuals; the picture stayed black, with a "Could not load effect" message for each effect.
 - Short gaps in the sound while a plugin is being edited: Fruitcase now waits up to 2 ms for the plugin.
 
 ## [0.1.2] - 2026-12-23

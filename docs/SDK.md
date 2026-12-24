@@ -46,7 +46,9 @@ consequences:
   - **6** `GetPath(id, const char* extra, int, int, char out[]) -> BOOL`.
   - Unknown slots answer 0 and log their first call.
 - **Path ids**: `0x3fc` = `<FL>\Plugins\Fruity\Generators\` + extra, `0x3fb` = `...\Effects\` + extra
-  (ZGameEditor, VFX Script). `0x40f` = Image-Line's settings folder (FL: `<user data>\FL Studio\Settings\`),
+  (ZGameEditor, VFX Script). A folder that FL doesn't ship is one the plugin writes to: ZGameEditor asks for
+  `ZGameEditor Visualizer\Cache\` (FL: `Documents\Image-Line\` + extra) and stops drawing if it can't write there.
+  Answered with `%APPDATA%\Fruitcase\Plugin Data\` + extra. `0x40f` = Image-Line's settings folder (FL: `<user data>\FL Studio\Settings\`),
   answered with the **private** folder `%APPDATA%\Fruitcase\FL Settings\` so FL's own data is never written.
   `0x42b` = FL's user data folder (`Documents\Image-Line\FL Studio\`, asked with extra `Presets`),
   answered read-only when it exists. `0x3fd` = `<FL>\System\Internet\` (FLEX reads `Default news.rss`).

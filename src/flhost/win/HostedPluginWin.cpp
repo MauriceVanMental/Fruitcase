@@ -194,6 +194,7 @@ std::string privateFolder (const char* name)
 }
 std::string settingsPath() { static const std::string p = privateFolder ("FL Settings"); return p; }
 std::string userDataPath() { static const std::string p = privateFolder ("FL User Data"); return p; }
+std::string pluginDataPath() { static const std::string p = privateFolder ("Plugin Data"); return p; }
 
 // FL's own user data folder (Documents\Image-Line\FL Studio\), read-only use. Empty if missing.
 std::string flUserDataPath()
@@ -277,6 +278,15 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     if (id == 0x3fc) roots = { gen };
     else if (id == 0x3fb) roots = { fx };
     else if (! ex.empty()) roots = { gen, fx, basePath, basePath + "Data\\Patches\\Scores\\", basePath + "Data\\Patches\\" };
+    // A plugin's folder that FL doesn't ship is one the plugin writes to, such as "ZGameEditor Visualizer\Cache\" (FL puts it
+    // in "Documents\Image-Line\"). Under Program Files the writing fails, and ZGameEditor then stops drawing.
+    if ((id == 0x3fc || id == 0x3fb) && ! ex.empty() && ex.back() == '\\' && ! exists (roots[0] + ex) && ! pluginDataPath().empty())
+    {
+        const std::string s = pluginDataPath() + ex;
+        std::error_code ec;
+        fs::create_directories (fs::path (s), ec);
+        if (exists (s)) { strncpy_s (out, 1024, s.c_str(), _TRUNCATE); return 1; }
+    }
     for (const auto& r : roots)
     {
         const std::string s = r + ex;
