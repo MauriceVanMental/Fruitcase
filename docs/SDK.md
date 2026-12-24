@@ -62,6 +62,9 @@ consequences:
   pack is opened FLEX asks the long form with extra `FLEX\Packs\<name>.flexpack`: answered with the file
   in the private folder, else in FL's, else "not found". When that lookup failed FLEX showed "This pack
   couldn't be opened ... download it again?" and "This pack requires a newer version of FLEX".
+  **From FL 26.2.3 on** FLEX no longer adds `FLEX\Packs\` itself: it expects `<Packs>\FLEX\Packs\` as the answer to
+  `0x415` (else it finds no packs and stays silent). That FLEX is recognized by its question for `0x421`, asked just before,
+  which older ones never ask. `0x421` itself is optional (FLEX looks for a file per pack there) and has no answer.
 - **`FHD_GetProgPath` (29) takes a folder kind in `index`**: 0 = FL's folder (`<FL>\`, with trailing `\`),
   7 = the shared DLL folder `<FL>\Shared\`. FLEX's sample engines (`Engine_x64.dll`, `EngineV2_x64.dll`)
   load `<index 7>oggio_x64.dll` and `EasyFLAC_x64.dll` from it when FLEX starts; answered with `<FL>\` they
@@ -153,8 +156,7 @@ consequences:
 - **Kepler** has no preset menu of its own (the arrow button opens options); its presets are `.fst` files. Drumaxx starts with an empty kit and plays with a preset.
 - **FLEX** loads, finds FL's factory packs and plays once a preset is chosen (see `0x415` and
   `FHD_GetProgPath` above). Packs downloaded from FLEX's store go to the private folder (not verified).
-  Open: in flprobe, restoring `Data\System\FLEX.fst` plays (peak ~0.25) but stays silent when the editor
-  was opened first (`--editor`), even with 1.5 s of message pumping and the editor closed before the note.
+  Older FLEX versions stay silent in flprobe when the editor was opened first (`--editor`); that of FL 26.2.3 plays.
 - Controllers/visual (Envelope/Keyboard Controller, VFX *, Dashboard, ZGameEditor) load; they produce no
   audio by design.
 

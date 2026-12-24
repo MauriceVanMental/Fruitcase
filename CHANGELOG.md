@@ -4,7 +4,8 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
-Everything in this section except the icon was contributed by [davidcito303](https://github.com/davidcito303). Thank you!
+Clicking the piano, the Transistor Bass work, the 128 slots and the fix for short gaps were contributed by
+[davidcito303](https://github.com/davidcito303). Thank you!
 
 ### Added
 - Clicking the piano inside an FL plugin's window (FL Keys, Harmor, Sawer, Sytrus, …) plays the note.
@@ -19,6 +20,7 @@ Everything in this section except the icon was contributed by [davidcito303](htt
 
 ### Fixed
 - ZGameEditor Visualizer shows its visuals; the picture stayed black, with a "Could not load effect" message for each effect.
+- FLEX plays again with FL Studio 26.2.3, where it no longer found its sound packs.
 - Short gaps in the sound while a plugin is being edited: Fruitcase now waits up to 2 ms for the plugin.
 
 ## [0.1.2] - 2026-12-23

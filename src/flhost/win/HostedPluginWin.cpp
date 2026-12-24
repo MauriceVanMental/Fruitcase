@@ -222,6 +222,8 @@ std::string flPacksPath()
     return ! basePath.empty() && GetFileAttributesA (s.c_str()) != INVALID_FILE_ATTRIBUTES ? s : std::string();
 }
 
+std::atomic<bool> packsAreFlex { false }; // the plugin is a FLEX that expects its own packs folder for 0x415 (see below)
+
 bool exists (const std::string& p) { return GetFileAttributesA (p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 // `flag` is the short form's third argument (-1 for the long form).
@@ -239,6 +241,7 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     // there), answered with a private folder; 1 = FL's factory packs, <FL>\Data\Patches\Packs\ (read
     // only; FLEX lists the packs in both). With `extra` (e.g. "FLEX\Packs\Core Synths.flex2pack", asked
     // before a pack is opened) the file is looked up in the private folder first, then in FL's.
+    // From FL 26.2.3 on, FLEX no longer adds "FLEX\Packs\" itself: it wants that whole folder as the answer.
     // 0x42b = FL's user data folder ("Presets" is asked for); read-only, answered only if it exists.
     // 0x3fd = <FL>\System\Internet\ (FLEX reads "Default news.rss" from it).
     // 0x3f3 = the "Plugin presets" folder (`extra` e.g. "Generators\\Morphine"), listed by the plugins' own preset
@@ -253,11 +256,22 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
         else if ((flag == 1 || flag == -1) && exists (factory)) answer = factory;
     }
     else if (id == 0x40f && ex.empty()) answer = settingsPath();
-    else if (id == 0x415 && ex.empty()) answer = flag == 1 ? flPacksPath() : userDataPath();
+    else if (id == 0x421) packsAreFlex = true; // no answer, but only the FLEX of FL 26.2.3 and newer asks
+    else if (id == 0x415 && ex.empty())
+    {
+        answer = flag == 1 ? flPacksPath() : userDataPath();
+        if (packsAreFlex && ! answer.empty())
+        {
+            answer += "FLEX\\Packs\\";
+            std::error_code ec;
+            if (flag != 1) fs::create_directories (fs::path (answer), ec);
+        }
+    }
     else if (id == 0x415)
     {
-        if (! userDataPath().empty() && exists (userDataPath() + ex)) answer = userDataPath() + ex;
-        else if (! flPacksPath().empty() && exists (flPacksPath() + ex)) answer = flPacksPath() + ex;
+        for (const auto& root : { userDataPath(), flPacksPath() })
+            for (const char* sub : { "", "FLEX\\Packs\\" })
+                if (answer.empty() && ! root.empty() && exists (root + sub + ex)) answer = root + sub + ex;
     }
     else if (id == 0x42b && ! flUserDataPath().empty() && exists (flUserDataPath() + ex))
         answer = flUserDataPath() + ex;
