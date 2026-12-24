@@ -56,11 +56,14 @@ consequences:
   else "not found".
 - **`0x415` = the "Packs" folder** (FLEX keeps its sound packs in `<Packs>\FLEX\Packs\*.flexpack|*.flex2pack`;
   its "Permission error ... FLEX -> Packs folder" text names it). FLEX asks the short form with flags 0, 1
-  and 2 and lists the packs it finds under each answer. Answers: flag 0 (and 2) = the writable private
-  folder `%APPDATA%\Fruitcase\FL User Data\` (FLEX writes `FLEX\Packs\recent.ini`, `favorite.ini` and
-  `FLEX\cache.json` there); flag 1 = FL's factory packs `<FL>\Data\Patches\Packs\` (read-only). Before a
+  and 2 and lists the packs it finds under each answer. Answers: flag 0 (and 2) = FL's user data
+  folder, where FL keeps downloaded and bought packs (registry `HKCU\Software\Image-Line\Shared\Paths`, value
+  `Shared data`; normally `Documents\Image-Line\`). As in FL, FLEX writes `FLEX\Packs\recent.ini`, `favorite.ini` and
+  `FLEX\cache.json` there. If that folder doesn't exist: the private folder `%APPDATA%\Fruitcase\FL User Data\`, which
+  versions up to 0.1.3 always used; what FLEX saved in it is moved over once, without replacing anything.
+  `FRUITCASE_TEST_FL_DATA=<folder>` replaces the user data folder in tests. Flag 1 = FL's factory packs `<FL>\Data\Patches\Packs\` (read-only). Before a
   pack is opened FLEX asks the long form with extra `FLEX\Packs\<name>.flexpack`: answered with the file
-  in the private folder, else in FL's, else "not found". When that lookup failed FLEX showed "This pack
+  in the user's folder, else in the private one, else in FL's, else "not found". When that lookup failed FLEX showed "This pack
   couldn't be opened ... download it again?" and "This pack requires a newer version of FLEX".
   **From FL 26.2.3 on** FLEX no longer adds `FLEX\Packs\` itself: it expects `<Packs>\FLEX\Packs\` as the answer to
   `0x415` (else it finds no packs and stays silent). That FLEX is recognized by its question for `0x421`, asked just before,
@@ -155,7 +158,8 @@ consequences:
   Factory `.fst` presets load normally. Kepler, Sytrus and Minisynth (not a demo) restore fine.
 - **Kepler** has no preset menu of its own (the arrow button opens options); its presets are `.fst` files. Drumaxx starts with an empty kit and plays with a preset.
 - **FLEX** loads, finds FL's factory packs and plays once a preset is chosen (see `0x415` and
-  `FHD_GetProgPath` above). Packs downloaded from FLEX's store go to the private folder (not verified).
+  `FHD_GetProgPath` above). Packs downloaded in FL are listed too. Whether the user owns a pack is up to FLEX, which reads
+  FL's sign-in from the registry (`Software\Image-Line\Registrations\Token`) itself; bought packs aren't tested yet.
   Older FLEX versions stay silent in flprobe when the editor was opened first (`--editor`); that of FL 26.2.3 plays.
 - Controllers/visual (Envelope/Keyboard Controller, VFX *, Dashboard, ZGameEditor) load; they produce no
   audio by design.

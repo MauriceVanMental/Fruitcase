@@ -196,6 +196,8 @@ std::string settingsPath() { static const std::string p = privateFolder ("FL Set
 std::string userDataPath() { static const std::string p = privateFolder ("FL User Data"); return p; }
 std::string pluginDataPath() { static const std::string p = privateFolder ("Plugin Data"); return p; }
 
+bool exists (const std::string& p) { return GetFileAttributesA (p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+
 // FL's own user data folder (Documents\Image-Line\FL Studio\), read-only use. Empty if missing.
 std::string flUserDataPath()
 {
@@ -205,6 +207,64 @@ std::string flUserDataPath()
         if (n == 0 || n >= MAX_PATH) return std::string();
         const std::string s = std::string (profile) + "\\Documents\\Image-Line\\FL Studio\\";
         return GetFileAttributesA (s.c_str()) != INVALID_FILE_ATTRIBUTES ? s : std::string();
+    }();
+    return path;
+}
+
+// Moves what FLEX saved in Fruitcase's private folder (packs, favourites) to FL's own FLEX folder. Never replaces a file there.
+void movePrivateFlexPacks (const fs::path& to)
+{
+    const std::string from = userDataPath();
+    if (from.empty()) return;
+    std::vector<fs::path> files; // listed first: the folder changes while they're moved
+    std::error_code ec;
+    for (fs::directory_iterator it (fs::path (from) / "FLEX" / "Packs", ec), end; ! ec && it != end; it.increment (ec))
+    {
+        std::error_code e;
+        if (it->is_regular_file (e)) files.push_back (it->path());
+    }
+    for (const auto& f : files)
+    {
+        std::error_code e;
+        const fs::path target = to / f.filename();
+        if (fs::exists (target, e) || e) continue;
+        fs::rename (f, target, e);
+        if (! e) continue;
+        // Another drive: copy under a temporary name first, so that FLEX never sees half a pack.
+        fs::path part = target;
+        part += ".part" + std::to_string (GetCurrentProcessId());
+        e.clear();
+        if (fs::copy_file (f, part, e) && ! e)
+        {
+            fs::rename (part, target, e);
+            if (! e) fs::remove (f, e);
+        }
+        std::error_code ignored;
+        fs::remove (part, ignored);
+    }
+}
+
+// The folder with FL's user data, "Documents\Image-Line\" unless the user moved it in FL's file settings. The packs FLEX
+// downloaded in FL are in its "FLEX\Packs\". Fruitcase's private folder if FL has none.
+// FRUITCASE_TEST_FL_DATA=<folder> replaces it in tests.
+std::string flexDataPath()
+{
+    static const std::string path = [] {
+        char buf[MAX_PATH] {};
+        DWORD size = sizeof buf;
+        std::string s;
+        const DWORD n = GetEnvironmentVariableA ("FRUITCASE_TEST_FL_DATA", buf, MAX_PATH);
+        if (n > 0 && n < MAX_PATH) s = buf;
+        else if (RegGetValueA (HKEY_CURRENT_USER, "Software\\Image-Line\\Shared\\Paths", "Shared data",
+                               RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS) s = buf;
+        if (! s.empty() && s.back() != '\\') s += '\\';
+        if (s.empty() || ! exists (s)) return userDataPath();
+        const fs::path packs = fs::path (s) / "FLEX" / "Packs";
+        std::error_code ec;
+        fs::create_directories (packs, ec);
+        if (! fs::is_directory (packs, ec)) return userDataPath();
+        movePrivateFlexPacks (packs);
+        return s;
     }();
     return path;
 }
@@ -224,8 +284,6 @@ std::string flPacksPath()
 
 std::atomic<bool> packsAreFlex { false }; // the plugin is a FLEX that expects its own packs folder for 0x415 (see below)
 
-bool exists (const std::string& p) { return GetFileAttributesA (p.c_str()) != INVALID_FILE_ATTRIBUTES; }
-
 // `flag` is the short form's third argument (-1 for the long form).
 intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
 {
@@ -237,10 +295,10 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     // "<user data>\FL Studio\Settings\"; plugins create it and fail to start ("Unable to create
     // directory []") when it's empty. We hand out a private folder so FL's own settings are never touched.
     // 0x415 = the "Packs" folder. FLEX keeps its sound packs in "<Packs>\FLEX\Packs\". The short form's
-    // flag picks a root: 0 = the writable one (FLEX writes recent.ini, favorite.ini and cache.json
-    // there), answered with a private folder; 1 = FL's factory packs, <FL>\Data\Patches\Packs\ (read
-    // only; FLEX lists the packs in both). With `extra` (e.g. "FLEX\Packs\Core Synths.flex2pack", asked
-    // before a pack is opened) the file is looked up in the private folder first, then in FL's.
+    // flag picks a root: 0 = the user's own (downloaded and bought packs; FLEX also writes recent.ini,
+    // favorite.ini and cache.json there), answered with FL's user data folder; 1 = FL's factory packs,
+    // <FL>\Data\Patches\Packs\ (read only; FLEX lists the packs in both). With `extra` (e.g. "FLEX\Packs\Core Synths.flex2pack", asked
+    // before a pack is opened) the file is looked up in the user's folder first, then in FL's.
     // From FL 26.2.3 on, FLEX no longer adds "FLEX\Packs\" itself: it wants that whole folder as the answer.
     // 0x42b = FL's user data folder ("Presets" is asked for); read-only, answered only if it exists.
     // 0x3fd = <FL>\System\Internet\ (FLEX reads "Default news.rss" from it).
@@ -259,7 +317,7 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     else if (id == 0x421) packsAreFlex = true; // no answer, but only the FLEX of FL 26.2.3 and newer asks
     else if (id == 0x415 && ex.empty())
     {
-        answer = flag == 1 ? flPacksPath() : userDataPath();
+        answer = flag == 1 ? flPacksPath() : flexDataPath();
         if (packsAreFlex && ! answer.empty())
         {
             answer += "FLEX\\Packs\\";
@@ -269,7 +327,7 @@ intptr_t resolvePath (intptr_t id, const std::string& ex, int flag, char* out)
     }
     else if (id == 0x415)
     {
-        for (const auto& root : { userDataPath(), flPacksPath() })
+        for (const auto& root : { flexDataPath(), userDataPath(), flPacksPath() })
             for (const char* sub : { "", "FLEX\\Packs\\" })
                 if (answer.empty() && ! root.empty() && exists (root + sub + ex)) answer = root + sub + ex;
     }

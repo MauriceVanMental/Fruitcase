@@ -4,6 +4,9 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- FLEX shows the sound packs you downloaded in FL Studio. It uses FL Studio's own FLEX folder now, so packs and favourites are
+  the same in both; packs downloaded with FLEX in Fruitcase are moved there. Bought packs aren't tested yet.
 
 ## [0.1.3] - 2026-12-24
 Clicking the piano, the Transistor Bass work, the 128 slots and the fix for short gaps were contributed by
