@@ -542,6 +542,23 @@ public:
     }
     int heldCount() const { return holds.load(); }
 
+    // Audio thread: gives a hold up to maxMs to end. Returns the time left, 0 if it's still held.
+    double waitUntilFree (double maxMs) const
+    {
+        if (holds.load() == 0) return maxMs;
+        LARGE_INTEGER freq, start, now;
+        QueryPerformanceFrequency (&freq);
+        QueryPerformanceCounter (&start);
+        for (;;)
+        {
+            QueryPerformanceCounter (&now);
+            const double left = maxMs - (double) (now.QuadPart - start.QuadPart) * 1000.0 / (double) freq.QuadPart;
+            if (left <= 0.0) return 0.0;
+            if (holds.load() == 0) return left;
+            SwitchToThread();
+        }
+    }
+
 private:
     std::atomic<int> holds { 0 };
     std::atomic<bool> rendering { false };
@@ -900,7 +917,7 @@ public:
 
     void process (const float* const* in, float* const* out, int numCh, int n) override
     {
-        if (crashed.load() || ! host.gate.beginRender())
+        if (crashed.load() || ! beginRender())
         {
             advanceSong (n); // the song goes on while the plugin is busy
             for (int c = 0; c < numCh; ++c) std::fill (out[c], out[c] + n, 0.0f);
@@ -954,6 +971,32 @@ public:
         }
         finishKilledVoices();
         deliverDelayedMessages();
+    }
+
+    // Audio thread. Editing an envelope or opening a menu makes some plugins ask for a pause of a few microseconds:
+    // waiting for it to end avoids a gap in the sound. At most 2 ms per block, and never more than half of the
+    // block's length. A longer pause (a preset being loaded) is only waited for once.
+    bool waitUntilReady (int numSamples) override
+    {
+        if (crashed.load()) return true;
+        pauseWaitLeft = longPause ? 0.0 : std::min (2.0, 500.0 * numSamples / sampleRate);
+        if (waitForPause()) return true;
+        advanceSong (numSamples); // the song goes on while the plugin is busy
+        return false;
+    }
+
+    bool waitForPause()
+    {
+        if (pauseWaitLeft > 0.0) pauseWaitLeft = host.gate.waitUntilFree (pauseWaitLeft);
+        longPause = host.gate.heldCount() > 0;
+        return ! longPause;
+    }
+
+    bool beginRender()
+    {
+        while (waitForPause())
+            if (host.gate.beginRender()) return true; // else a pause began just now
+        return false;
     }
 
     int numParams() const override { return numParamsOverride; }
@@ -1264,6 +1307,8 @@ private:
     float bendCents = 0.0f;
     Transport transport;
     double expectedPpq = 0.0;
+    double pauseWaitLeft = 0.0; // ms the current block may still wait for a pause to end
+    bool longPause = false;     // the last wait ran out
     TTimeSigInfo timeSig {};
 
     std::vector<float> scratch;
