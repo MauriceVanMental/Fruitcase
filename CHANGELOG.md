@@ -4,6 +4,12 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- Fruitcase Effect has a sidechain input. Pick the source in your DAW first, then set the FL plugin's own sidechain field to 1
+  (Fruity Limiter, Vocodex, Transmitter, Transporter, Frequency Shifter's ring mod, …).
+- Fruitcase Effect has three more stereo outputs, for FL plugins that send to other mixer tracks (Frequency Splitter, Fruity
+  Send, Fruity Stereo Shaper, Transmitter). Output 1, 2 or 3 in the plugin is "Output 2", "Output 3" or "Output 4" in the DAW.
+
 ### Fixed
 - Dragging a sample out of Edison into the DAW works. The DAW got the name of a file that didn't exist ("cannot be read").
   The files are kept in `%APPDATA%\Fruitcase\Recordings`; don't delete them while a project uses them.

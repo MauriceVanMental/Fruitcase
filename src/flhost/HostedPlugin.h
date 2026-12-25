@@ -29,6 +29,15 @@ struct Transport
     int    numerator = 4, denominator = 4;
 };
 
+// Stereo audio besides the main input and output, for effects: the sidechain, and outputs of their own (Frequency
+// Splitter, Transmitter). Null = not connected in the DAW.
+struct AuxAudio
+{
+    static constexpr int kInputs = 1, kOutputs = 3;
+    const float* in[kInputs][2] {};
+    float* out[kOutputs][2] {};
+};
+
 // Callbacks from the hosted plugin. All optional. May be called from any thread.
 struct HostCallbacks
 {
@@ -65,6 +74,10 @@ public:
     // --- setup (GUI thread, not while processing)
     virtual void prepare (double sampleRate, int maxBlockSize) = 0;
     virtual void setOffline (bool isRenderingOffline) = 0;
+    // The DAW has connected the sidechain. Until then an effect sees none, so a preset or project that asks for one uses
+    // the main input, as in FL. There's no way back: a plugin forgets its choice when the sidechain disappears, and some
+    // DAWs disconnect it for a moment.
+    virtual void sidechainConnected() {}
 
     // --- realtime (audio thread)
     virtual void setTransport (const Transport&) = 0;
@@ -82,7 +95,8 @@ public:
     // short pause: waits for it, at most 2 ms. False if it's still paused: skip the block and keep its MIDI.
     virtual bool waitUntilReady (int /*numSamples*/) { return true; }
     // Generators: fills out (adds nothing; output is replaced). Effects: in -> out (may alias).
-    virtual void process (const float* const* in, float* const* out, int numChannels, int numSamples) = 0;
+    // aux: only for effects. An aux input and output may be the same memory.
+    virtual void process (const float* const* in, float* const* out, int numChannels, int numSamples, const AuxAudio* aux = nullptr) = 0;
 
     // --- parameters (any thread)
     virtual int  numParams() const = 0;

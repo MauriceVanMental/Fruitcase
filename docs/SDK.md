@@ -95,6 +95,16 @@ consequences:
 - **Plugins without `FPF_NewVoiceParams` read `TVoiceParams_Old`** (integer pan and pitch): Fruity DrumSynth Live,
   SimSynth, Wasp, Wasp XT. DrumSynth Live also writes to the voice's pitches.
 - **`Voice_ProcessEvent` is asked for note details.** FPC needs `FPV_GetVelocity` (a float's bits) for each note.
+- **Sidechain and extra outputs of effects** (worked out with FL 2026's plugins):
+  - `FHD_GetNumInOut` (50) counts the main connection too: the plugins' selectors go up to count - 1. With an answer of 0 they
+    show -1.
+  - Newer plugins ask for names with two undocumented ids, 110 (inputs) and 111 (outputs), for every index from -count to
+    count. The struct is 0x220 bytes: `TNameColor`, then a 64-bit id at 0x208. The plugin ignores an entry whose id is 0
+    and passes the id, not the index, to `GetInBuffer`/`GetOutBuffer`. Fruitcase uses the index as the id.
+  - They look all this up only on `FPD_RoutingChanged`, not while starting. Send it after `SaveRestoreState` too: a restored
+    choice stays pending until then, and it's lost if a connection the plugin already used disappears.
+  - Don't report a sidechain that isn't connected. Presets that ask for one (Fruity Limiter's "Drum compression 2") use the
+    main input when there is none, and hear nothing if it's there but silent.
 - **`GetOutBuffer` must return a buffer to generators**: FPC adds all its pads to it and crashes on null.
   Fruitcase has one stereo output, so every index is the block being rendered.
 - **Send `FPE_MaxPoly` (0 = no limit) to generators.** Minisynth, GMS, Morphine, Sawer and Sakura start with a limit of no

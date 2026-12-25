@@ -24,8 +24,16 @@ juce::AudioProcessor::BusesProperties FruitcaseProcessor::makeBuses()
     if constexpr (FruitcaseProcessor::isInstrument())
         return BP().withOutput ("Output", juce::AudioChannelSet::stereo(), true);
     else
-        return BP().withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                   .withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+    {
+        // The extra buses are off until the DAW connects them.
+        const auto stereo = juce::AudioChannelSet::stereo();
+        auto b = BP().withInput ("Input", stereo, true).withOutput ("Output", stereo, true);
+        static_assert (flhost::AuxAudio::kInputs == 1);
+        b = b.withInput ("Sidechain", stereo, false);
+        for (int i = 0; i < flhost::AuxAudio::kOutputs; ++i)
+            b = b.withOutput ("Output " + juce::String (i + 2), stereo, false);
+        return b;
+    }
 }
 
 FruitcaseProcessor::FruitcaseProcessor() : AudioProcessor (makeBuses())
@@ -80,7 +88,14 @@ bool FruitcaseProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
     if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono())
         return false;
     if constexpr (! isInstrument())
-        return layouts.getMainInputChannelSet() == out;
+    {
+        if (layouts.getMainInputChannelSet() != out) return false;
+        for (int i = 1; i < layouts.inputBuses.size(); ++i) // sidechain: off, mono or stereo
+            if (layouts.inputBuses.getReference (i).size() > 2) return false;
+        for (int i = 1; i < layouts.outputBuses.size(); ++i) // extra outputs: off or stereo
+            if (const auto& o = layouts.outputBuses.getReference (i); ! o.isDisabled() && o != juce::AudioChannelSet::stereo())
+                return false;
+    }
     return true;
 }
 
@@ -125,6 +140,7 @@ bool FruitcaseProcessor::loadPlugin (const flhost::FlPluginEntry& entry, const s
 
     p->setOffline (isNonRealtime());
     p->prepare (currentSampleRate, currentBlockSize);
+    if (hasSidechain()) p->sidechainConnected();
     if (stateToRestore != nullptr)
     {
         if (! stateToRestore->empty()) p->restoreState (*stateToRestore);
@@ -453,6 +469,13 @@ bool FruitcaseProcessor::isDragEcho (int i, float v) const
 
 // --- audio ---------------------------------------------------------------------------------------
 
+// The DAW switches the bus on when the user picks a sidechain source, and prepares the plugin again afterwards.
+bool FruitcaseProcessor::hasSidechain() const
+{
+    const auto* b = isInstrument() ? nullptr : getBus (true, 1);
+    return b != nullptr && b->isEnabled();
+}
+
 void FruitcaseProcessor::prepareToPlay (double sampleRate, int maxBlockSize)
 {
     currentSampleRate = sampleRate;
@@ -463,6 +486,7 @@ void FruitcaseProcessor::prepareToPlay (double sampleRate, int maxBlockSize)
     {
         hosted->setOffline (isNonRealtime());
         hosted->prepare (currentSampleRate, currentBlockSize);
+        if (hasSidechain()) hosted->sidechainConnected();
     }
 }
 
@@ -517,7 +541,7 @@ void FruitcaseProcessor::resetSustain()
 void FruitcaseProcessor::renderSegment (juce::AudioBuffer<float>& buffer, int start, int length)
 {
     if (length <= 0) return;
-    const int numCh = std::min (2, buffer.getNumChannels());
+    const int numCh = std::min (2, getMainBusNumOutputChannels()); // the main bus comes first in the buffer
     const float* in[2] {};
     float* out[2] {};
     for (int c = 0; c < numCh; ++c)
@@ -525,12 +549,37 @@ void FruitcaseProcessor::renderSegment (juce::AudioBuffer<float>& buffer, int st
         out[c] = buffer.getWritePointer (c, start);
         in[c] = out[c]; // effects process in place; the host copies the input first
     }
-    hosted->process (isInstrument() ? nullptr : in, out, numCh, length);
+    flhost::AuxAudio aux;
+    if constexpr (! isInstrument())
+    {
+        const auto channel = [&] (bool input, int bus, int c) -> float* {
+            const auto* b = getBus (input, bus + 1);
+            if (b == nullptr || ! b->isEnabled() || c >= b->getNumberOfChannels()) return nullptr;
+            return buffer.getWritePointer (getChannelIndexInProcessBlockBuffer (input, bus + 1, c), start);
+        };
+        for (int k = 0; k < flhost::AuxAudio::kInputs; ++k)
+            for (int c = 0; c < 2; ++c) aux.in[k][c] = channel (true, k, c);
+        for (int k = 0; k < flhost::AuxAudio::kOutputs; ++k)
+            for (int c = 0; c < 2; ++c) aux.out[k][c] = channel (false, k, c);
+    }
+    hosted->process (isInstrument() ? nullptr : in, out, numCh, length, &aux);
 
     // A NaN or infinity from the FL plugin would poison the DAW's mix bus downstream: silence it.
-    for (int c = 0; c < numCh; ++c)
-        for (int i = 0; i < length; ++i)
-            if (! std::isfinite (out[c][i])) out[c][i] = 0.0f;
+    const auto silenceBad = [length] (float* d) {
+        for (int i = 0; d != nullptr && i < length; ++i)
+            if (! std::isfinite (d[i])) d[i] = 0.0f;
+    };
+    for (int c = 0; c < numCh; ++c) silenceBad (out[c]);
+    for (auto& bus : aux.out)
+        for (float* d : bus) silenceBad (d);
+}
+
+// An effect that isn't rendering passes its main input through. The extra outputs share memory with the sidechain
+// input, which must not come out of them.
+void FruitcaseProcessor::passThrough (juce::AudioBuffer<float>& buffer)
+{
+    const int first = isInstrument() ? 0 : getMainBusNumOutputChannels();
+    for (int ch = first; ch < getTotalNumOutputChannels(); ++ch) buffer.clear (ch, 0, buffer.getNumSamples());
 }
 
 // DAW automation -> hosted plugin (only values that changed). Call with hostLock held and a plugin loaded.
@@ -578,7 +627,7 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     {
         if (tl.isLocked()) missedMidi.clear();
         else missedMidi.keep (midi, n);
-        if constexpr (isInstrument()) buffer.clear(); // effect: audio passes through untouched
+        passThrough (buffer);
         midi.clear();
         return;
     }
@@ -586,7 +635,7 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     if (! hosted->waitUntilReady (n)) // the plugin itself asked for a pause, and it's a long one
     {
         missedMidi.keep (midi, n);
-        if constexpr (isInstrument()) buffer.clear();
+        passThrough (buffer);
         midi.clear();
         return;
     }
@@ -614,8 +663,6 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
     renderSegment (buffer, pos, n - pos);
 
-    if (getTotalNumOutputChannels() > 2)
-        for (int ch = 2; ch < getTotalNumOutputChannels(); ++ch) buffer.clear (ch, 0, n);
     midi.clear();
 }
 

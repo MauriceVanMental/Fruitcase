@@ -6,7 +6,7 @@ inside any DAW, as standard plugins. It comes in two products built from one cod
 | Product              | Role       | I/O                                        |
 |----------------------|------------|--------------------------------------------|
 | Fruitcase Instrument | instrument | MIDI in → stereo out                       |
-| Fruitcase Effect     | effect     | stereo in (+ optional sidechain) → stereo out |
+| Fruitcase Effect     | effect     | stereo in + sidechain → stereo out + 3 more   |
 
 ## Requirements
 

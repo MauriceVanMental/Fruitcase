@@ -653,6 +653,19 @@ private:
 
 class WinHostedPlugin;
 
+// Undocumented, seen in FL 2026's effects: FHD_GetInName and FHD_GetOutName with a longer struct. The plugins ask for
+// every index from -count to count (0 = none) and use a routing only if its id isn't 0. See docs/SDK.md.
+constexpr intptr_t kGetInNameNew = 110, kGetOutNameNew = 111;
+#pragma pack(push, 1)
+struct NameColorNew
+{
+    TNameColor base;
+    std::int64_t id;
+    std::uint8_t unknown[16];
+};
+#pragma pack(pop)
+static_assert (sizeof (NameColorNew) == 0x220 && offsetof (NameColorNew, id) == 0x208);
+
 class Host final : public TFruityPlugHost
 {
 public:
@@ -736,9 +749,9 @@ public:
     void _stdcall UnlockPlugin (TPluginTag) override { gate.unlock(); }
     void _stdcall LockMix_Shared_Old() override { sharedLock.lock(); }
     void _stdcall UnlockMix_Shared_Old() override { sharedLock.unlock(); }
-    void _stdcall GetInBuffer (TPluginTag, intptr_t, PIOBuffer b) override { if (b) { b->Buffer = nullptr; b->Flags = 0; } }
+    void _stdcall GetInBuffer (TPluginTag, intptr_t index, PIOBuffer b) override; // the sidechain (effects)
     // FPC adds every pad to the output it asks for here and crashes without one. There's one stereo output, so
-    // every index is the block being rendered (null outside a render).
+    // every index is the block being rendered (null outside a render). Effects get their extra outputs.
     void _stdcall GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b) override;
     TOutVoiceHandle _stdcall TriggerOutputVoice (TVoiceParams*, intptr_t, intptr_t) override { return FVH_Null; }
     void _stdcall OutputVoice_Release (TOutVoiceHandle) override {}
@@ -855,6 +868,8 @@ public:
         sampleRate = sr;
         blockSize = std::max (1, maxBlock);
         scratch.assign ((size_t) blockSize * 2, 0.0f);
+        for (auto& b : auxIn) b.assign ((size_t) blockSize * 2, 0.0f);
+        for (auto& b : auxOut) b.assign ((size_t) blockSize * 2, 0.0f);
         for (auto& t : temp) t.assign ((size_t) blockSize * 2 * 4, 0.0f); // generous, contiguous per buffer
         for (int i = 0; i < 4; ++i) host.TempBuffers[i] = reinterpret_cast<PWAV32FS> (temp[(size_t) i].data());
 
@@ -874,6 +889,7 @@ public:
         if (info_.shortName == "FLEX") FC_GUARD ("ProcessEvent", plug->ProcessEvent (FPE_MIDI_Vol, 127, (int) bitsOf (1.0f)));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ProcessMode, 0, offline ? (PM_HQ_NonRealtime | PM_IsRendering) : PM_Normal));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1));
+        sendRouting();
     }
 
     void setOffline (bool isOffline) override
@@ -1024,12 +1040,42 @@ public:
         }
     }
 
-    void process (const float* const* in, float* const* out, int numCh, int n) override
+    // The aux inputs of the next piece, interleaved, and empty aux outputs for the plugin to add to.
+    void beginAux (const AuxAudio* aux, int from, int len)
+    {
+        for (int k = 0; k < AuxAudio::kInputs; ++k)
+        {
+            auto* b = auxIn[(size_t) k].data();
+            const float* l = aux != nullptr ? aux->in[k][0] : nullptr;
+            const float* r = aux != nullptr ? aux->in[k][1] : nullptr;
+            auxInFilled[(size_t) k] = l != nullptr;
+            for (int i = 0; i < len; ++i)
+            {
+                b[2 * i]     = l != nullptr ? l[from + i] : 0.0f;
+                b[2 * i + 1] = r != nullptr ? r[from + i] : b[2 * i];
+            }
+        }
+        for (auto& b : auxOut) std::fill (b.begin(), b.begin() + 2 * len, 0.0f);
+    }
+
+    void endAux (const AuxAudio* aux, int from, int len)
+    {
+        if (aux == nullptr) return;
+        for (int k = 0; k < AuxAudio::kOutputs; ++k)
+            for (int c = 0; c < 2; ++c)
+                if (float* d = aux->out[k][c])
+                    for (int i = 0; i < len; ++i) d[from + i] = auxOut[(size_t) k][(size_t) (2 * i + c)];
+    }
+
+    void process (const float* const* in, float* const* out, int numCh, int n, const AuxAudio* aux = nullptr) override
     {
         if (crashed.load() || ! beginRender())
         {
             advanceSong (n); // the song goes on while the plugin is busy
             for (int c = 0; c < numCh; ++c) std::fill (out[c], out[c] + n, 0.0f);
+            for (int k = 0; aux != nullptr && k < AuxAudio::kOutputs; ++k)
+                for (float* d : aux->out[k])
+                    if (d != nullptr) std::fill (d, d + n, 0.0f);
             return;
         }
         struct EndRender { MixGate& g; ~EndRender() { g.endRender(); } } endRender { host.gate };
@@ -1041,6 +1087,7 @@ public:
             float* buf = scratch.data();
             auto* wav = reinterpret_cast<PWAV32FS> (buf);
             host.currentBuffer = buf;
+            if (! info_.isGenerator) beginAux (aux, done, len);
 
             if (info_.flags & FPF_NoProcess)
             {
@@ -1077,6 +1124,7 @@ public:
                 if (numCh > 0) out[0][done + i] = buf[2 * i];
                 if (numCh > 1) out[1][done + i] = buf[2 * i + 1];
             }
+            if (! info_.isGenerator) endAux (aux, done, len);
             host.currentBuffer = nullptr;
             done += len;
             advanceSong (len);
@@ -1095,6 +1143,20 @@ public:
         if (waitForPause()) return true;
         advanceSong (numSamples); // the song goes on while the plugin is busy
         return false;
+    }
+
+    // Index 1 is the first one; 0 would be the main buffer. Null outside a render.
+    void* auxInBuffer (intptr_t index, bool& filled)
+    {
+        if (host.currentBuffer == nullptr || info_.isGenerator || index < 1 || index > AuxAudio::kInputs) return nullptr;
+        // Disconnected again: null, not silence. Vocodex would take a silent sidechain for a real one.
+        filled = auxInFilled[(size_t) index - 1];
+        return filled ? auxIn[(size_t) index - 1].data() : nullptr;
+    }
+    void* auxOutBuffer (intptr_t index)
+    {
+        if (host.currentBuffer == nullptr || info_.isGenerator || index < 1 || index > AuxAudio::kOutputs) return nullptr;
+        return auxOut[(size_t) index - 1].data();
     }
 
     bool waitForPause()
@@ -1200,13 +1262,28 @@ public:
         MemoryStream s (data);
         allNotesOff();
         FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, FALSE));
+        sendRouting();
         return true;
+    }
+
+    // Has an effect look up its sidechain and extra outputs (FHD_GetNumInOut). Needed after every restored state too:
+    // the plugin only then turns the saved choice into a buffer.
+    void sendRouting()
+    {
+        if (! info_.isGenerator) FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_RoutingChanged, 0, 0));
+    }
+
+    void sidechainConnected() override
+    {
+        if (info_.isGenerator || auxInputs.exchange (AuxAudio::kInputs) != 0) return;
+        sendRouting();
     }
 
     void loadFile (const std::string& path) override
     {
         allNotesOff();
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_LoadFile, 0, (intptr_t) path.c_str()));
+        sendRouting();
     }
 
     bool openEditor (void* parent) override
@@ -1474,6 +1551,10 @@ private:
     TTimeSigInfo timeSig {};
 
     std::vector<float> scratch;
+    std::array<std::vector<float>, AuxAudio::kInputs> auxIn;   // interleaved, valid during a render
+    std::array<std::vector<float>, AuxAudio::kOutputs> auxOut;
+    std::array<bool, AuxAudio::kInputs> auxInFilled {};
+    std::atomic<int> auxInputs { 0 }; // how many the plugin is told about (sidechainConnected)
     std::array<std::vector<float>, 4> temp;
     std::array<std::vector<float>, kWaveTables> waveTables;
 
@@ -1499,11 +1580,18 @@ intptr_t _stdcall Host::Dispatcher (TPluginTag, intptr_t id, intptr_t index, int
 void _stdcall Host::OnParamChanged (TPluginTag, int index, int) { owner.onParamChanged (index); }
 void _stdcall Host::Voice_Release (intptr_t sender) { owner.onVoiceRelease (sender); }
 void _stdcall Host::Voice_Kill (intptr_t sender, BOOL killHandle) { owner.onVoiceKill (sender, killHandle != FALSE); }
-void _stdcall Host::GetOutBuffer (TPluginTag, intptr_t, PIOBuffer b)
+void _stdcall Host::GetOutBuffer (TPluginTag, intptr_t index, PIOBuffer b)
 {
     if (b == nullptr) return;
-    b->Buffer = owner.info().isGenerator ? static_cast<decltype (b->Buffer)> (currentBuffer) : nullptr;
+    b->Buffer = owner.info().isGenerator ? static_cast<decltype (b->Buffer)> (currentBuffer) : owner.auxOutBuffer (index);
     b->Flags = 0;
+}
+void _stdcall Host::GetInBuffer (TPluginTag, intptr_t index, PIOBuffer b)
+{
+    if (b == nullptr) return;
+    bool filled = false;
+    b->Buffer = owner.auxInBuffer (index, filled);
+    b->Flags = filled ? IO_Filled : 0;
 }
 int _stdcall Host::Voice_ProcessEvent (intptr_t sender, intptr_t eventId, intptr_t, intptr_t) { return owner.voiceQuery (sender, eventId); }
 void _stdcall Host::PlugMsg_Delayed (TPluginTag, intptr_t msg) { owner.queueDelayedMessage (msg); }
@@ -1559,6 +1647,30 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
             int w = 0, h = 0;
             if (editorSize (w, h) && callbacks.editorResized) callbacks.editorResized (w, h);
             return 0;
+        }
+        // What an effect is routed to: its sidechain and extra outputs, numbered from 1. The count includes the main
+        // connection (0): the plugins' selectors (Fruity Limiter's sidechain, Frequency Splitter's outputs) go up to
+        // count - 1.
+        case FHD_GetNumInOut:
+            if (info_.isGenerator) return 0;
+            return index == 0 ? auxInputs.load() + 1 : index == 1 ? AuxAudio::kOutputs + 1 : 0;
+        case FHD_GetInName:
+        case FHD_GetOutName:
+        case kGetInNameNew:
+        case kGetOutNameNew:
+        {
+            const bool input = id == FHD_GetInName || id == kGetInNameNew;
+            if (info_.isGenerator || value == 0 || index < 1 || index > (input ? auxInputs.load() : AuxAudio::kOutputs)) return 0;
+            auto* n = reinterpret_cast<PNameColor> (value);
+            std::memset (n, 0, sizeof (*n));
+            // The plugin passes this id to GetInBuffer/GetOutBuffer as the index, so they're the same number here.
+            if (id == kGetInNameNew || id == kGetOutNameNew) reinterpret_cast<NameColorNew*> (value)->id = index;
+            if (input) std::snprintf (n->Name, sizeof (n->Name), "Sidechain");
+            else std::snprintf (n->Name, sizeof (n->Name), "Output %d", (int) index + 1); // 1 is the main output
+            std::memcpy (n->VisName, n->Name, sizeof (n->VisName));
+            n->Color = 0x00808080;
+            n->Index = (int) index;
+            return 1;
         }
         case FHD_SetLatency:        latency = (int) value; if (callbacks.latencyChanged) callbacks.latencyChanged (latency); return 0;
         case FHD_DebugLogMsg:       log (std::string ("plugin: ") + (value ? (const char*) value : "")); return 0;

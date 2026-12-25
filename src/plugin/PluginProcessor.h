@@ -86,6 +86,8 @@ private:
     void sendSlotValues();
     int assignSlot (int flParam, float valueBefore); // next free slot for an FL parameter, -1 if full
     void renderSegment (juce::AudioBuffer<float>&, int start, int length);
+    bool hasSidechain() const;
+    void passThrough (juce::AudioBuffer<float>&);
     void handleMidi (const juce::MidiMessage&);
     void resetSustain();
     MissedMidi missedMidi; // MIDI of blocks skipped because hostLock was taken (audio thread)

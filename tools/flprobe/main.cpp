@@ -13,12 +13,15 @@
 #include "state/Flbr.h"
 #include "state/Fst.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace fruitcase;
@@ -146,6 +149,8 @@ int main (int argc, char** argv)
     int testNote = 60;
     bool timing = false, setParams = false;
     std::string loadFile;
+    bool aux = false; // --aux: a sidechain signal that goes on and off, and the extra outputs
+    std::vector<std::pair<int, float>> paramValues; // --param <index>=<0..1>
     bool withEditor = false, showPopups = false, newInstance = false, holdNote = false;
     for (int i = 1; i < argc; ++i)
     {
@@ -163,6 +168,13 @@ int main (int argc, char** argv)
         else if (a == "--params" && i + 1 < argc) showParams = std::atoi (argv[++i]);
         else if (a == "--note" && i + 1 < argc) testNote = std::atoi (argv[++i]); // MIDI note to play (default 60)
         else if (a == "--set-params") setParams = true; // each at 0, 0.5 and 1, as DAW automation does
+        else if (a == "--aux") aux = true;
+        else if (a == "--param" && i + 1 < argc)
+        {
+            const std::string p = argv[++i];
+            if (const auto eq = p.find ('='); eq != std::string::npos)
+                paramValues.emplace_back (std::atoi (p.c_str()), (float) std::atof (p.c_str() + eq + 1));
+        }
         else if (a == "--timing") timing = true; // delay from note-on to sound, at several places in a block
         else if (a == "--hold") holdNote = true; // a note still sounds when the plugin is destroyed
         else if (a == "--cycle" && i + 1 < argc) cycles = std::atoi (argv[++i]); // instances created+destroyed first
@@ -327,6 +339,12 @@ int main (int argc, char** argv)
             std::printf ("  param %3d %-28s = %s\n", i, plug->paramName (i).c_str(), plug->paramText (i).c_str());
     }
 
+    for (auto [index, v] : paramValues)
+    {
+        plug->setParamNormalized (index, v);
+        std::printf ("set param %d %s = %s\n", index, plug->paramName (index).c_str(), plug->paramText (index).c_str());
+    }
+
     if (timing && info.isGenerator)
     {
         // As the DAW plugin does it: render up to the note, trigger it, render the rest of the block.
@@ -418,9 +436,16 @@ int main (int argc, char** argv)
     }
 
     // Render: input (for effects) is a 220 Hz sine; generators get a C5 note at 0.25 s for 1 s, then release.
+    if (aux) plug->sidechainConnected(); // after the state, as when a DAW connects it late
     std::vector<float> L, R, inL (block), inR (block), outL (block), outR (block);
     double phase = 0.0;
     float peak = 0.0f;
+    // --aux: 1 kHz on the sidechain, on and off every 0.25 s.
+    std::vector<float> sideL (block), sideR (block);
+    std::array<std::array<std::vector<float>, 2>, flhost::AuxAudio::kOutputs> auxBuf;
+    for (auto& b : auxBuf) for (auto& c : b) c.resize (block);
+    std::array<float, flhost::AuxAudio::kOutputs> auxPeak {};
+    double energy[2] {}; int counted[2] {}; // main output while the sidechain is off / on
     flhost::Transport t;
     t.playing = true;
     const char* delayEnv = std::getenv ("FLPROBE_NOTE_DELAY_MS"); // diagnostics: wait for background loading
@@ -435,13 +460,31 @@ int main (int argc, char** argv)
         plug->setTransport (t);
         const float* in[] = { inL.data(), inR.data() };
         float* out[] = { outL.data(), outR.data() };
-        plug->process (in, out, 2, block);
+        flhost::AuxAudio a;
+        const bool sideOn = (pos / (sr / 4)) % 2 == 1;
+        for (int i = 0; i < block; ++i)
+            sideL[i] = sideR[i] = sideOn ? 0.9f * (float) std::sin ((pos + i) * 2 * 3.14159265 * 1000 / sr) : 0.0f;
+        a.in[0][0] = sideL.data(); a.in[0][1] = sideR.data();
+        for (size_t k = 0; k < auxBuf.size(); ++k)
+            for (size_t c = 0; c < 2; ++c) a.out[k][c] = auxBuf[k][c].data();
+        plug->process (in, out, 2, block, aux ? &a : nullptr);
         for (int i = 0; i < block; ++i) peak = std::max ({ peak, std::abs (outL[i]), std::abs (outR[i]) });
+        for (int i = 0; i < block; ++i) energy[sideOn] += outL[i] * outL[i];
+        counted[sideOn] += block;
+        for (size_t k = 0; aux && k < auxBuf.size(); ++k)
+            for (float x : auxBuf[k][0]) auxPeak[k] = std::max (auxPeak[k], std::abs (x));
         L.insert (L.end(), outL.begin(), outL.end());
         R.insert (R.end(), outR.begin(), outR.end());
         if ((pos / block) % 8 == 0) { plug->idle(); pump(); }
     }
     std::printf ("rendered 2 s, peak %.4f%s\n", peak, plug->isCrashed() ? "  CRASHED (plugin disabled)" : "");
+    if (aux)
+    {
+        std::printf ("aux: main RMS %.4f with the sidechain off, %.4f on; extra outputs' peaks:",
+                     std::sqrt (energy[0] / std::max (1, counted[0])), std::sqrt (energy[1] / std::max (1, counted[1])));
+        for (float p : auxPeak) std::printf (" %.4f", p);
+        std::printf ("\n");
+    }
     if (! wavPath.empty()) { writeWav (wavPath, L, R, sr); std::printf ("wrote %s\n", wavPath.c_str()); }
 
     if (editorParent != nullptr) { plug->closeEditor(); DestroyWindow (editorParent); }
