@@ -147,6 +147,32 @@ static void testStateWithPresetName()
     if (o) CHECK (write (*o) == old);
 }
 
+static void testBendRange()
+{
+    PluginState s;
+    s.pluginId = "Sytrus";
+    s.data = { 1, 2, 3 };
+    const auto plain = write (s);
+    s.bendRange = 12;
+    const auto blob = write (s);
+    CHECK (blob.size() == plain.size() + 12); // one extra chunk, nothing else
+    auto r = read (blob);
+    CHECK (r.has_value() && r->bendRange == 12 && r->unknownChunks.empty() && r->data == s.data);
+    if (r) CHECK (write (*r) == blob);
+    r = read (plain);
+    CHECK (r.has_value() && r->bendRange == kDefaultBendRange);
+
+    // A value this version can't use never costs the project: the default applies and the chunk is kept.
+    for (const Bytes& bad : { Bytes { 0, 0, 0, 0 }, Bytes { 49, 0, 0, 0 }, Bytes { 255, 255, 255, 255 }, Bytes { 12 }, Bytes {} })
+    {
+        PluginState b;
+        b.pluginId = "Sytrus";
+        b.unknownChunks.push_back ({ { 'P', 'B', 'N', 'D' }, bad });
+        auto k = read (write (b));
+        CHECK (k.has_value() && k->bendRange == kDefaultBendRange && k->unknownChunks.size() == 1 && k->unknownChunks[0].data == bad);
+    }
+}
+
 // What the processor does on save: a fresh PluginState with new plugin data, carrying the chunks it
 // didn't understand from the state it was restored from (e.g. from a newer Fruitcase).
 static void testUnknownChunksCarriedOnResave()
@@ -328,6 +354,7 @@ int main (int argc, char** argv)
     testRoundTrip();
     testRejectsGarbage();
     testStateWithoutPresetName();
+    testBendRange();
     testStateWithPresetName();
     testUnknownChunksCarriedOnResave();
     testFstRoundTrip();

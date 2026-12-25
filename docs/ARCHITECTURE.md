@@ -71,6 +71,7 @@ repeat: 4-byte tag, u32 length, bytes
   PLAT  "win-x64" | "win-arm64" | "mac-arm64" | "mac-x64"
   PMAP  slot → hosted-parameter index map
   PNAM  optional: name of the last loaded/saved FL preset (UTF-8); only written when there is one
+  PBND  optional: pitch bend range in semitones (u32, 1 to 48); only written when it isn't 2
   DATA  the hosted plugin's own saved state, opaque and passed through unchanged
 ```
 

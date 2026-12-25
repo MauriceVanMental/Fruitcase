@@ -72,6 +72,9 @@ public:
     bool loadPreset (int index);
     // Name of the last loaded or saved preset ("" = none); saved in Fruitcase's state.
     juce::String getPresetName() const { return presetName; } // written on this thread only
+    // Instrument: how far the pitch wheel bends, in semitones. Belongs to this Fruitcase, whatever plugin or preset is loaded.
+    int getBendRange() const { return bendRange; }
+    void setBendRange (int semitones);
     // Saves the current sound as an FL preset (.fst). Returns false and sets the status text on failure.
     bool savePreset (const juce::File& file);
     // The user's FL preset folder for the loaded plugin (may not exist yet); invalid if unknown.
@@ -93,6 +96,10 @@ private:
     void passThrough (juce::AudioBuffer<float>&);
     void handleMidi (const juce::MidiMessage&);
     void resetSustain();
+    void sendPitchBend();
+    std::atomic<int> bendRange { state::kDefaultBendRange };
+    float wheel = 0.0f;                              // last pitch wheel position, -1 to 1 (audio thread)
+    int sentBendRange = state::kDefaultBendRange;    // the range it was sent with (audio thread)
     MissedMidi missedMidi; // MIDI of blocks skipped because hostLock was taken (audio thread)
     // Sustain pedal per MIDI channel, and the notes whose release waits for it (audio thread).
     std::array<bool, 16> sustainDown {};

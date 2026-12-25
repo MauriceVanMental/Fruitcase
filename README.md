@@ -47,6 +47,7 @@ off in the **...** menu.
 * Move a knob in the FL plugin's window and it appears as an automatable parameter in your DAW (up to 128 per
   plugin, in the order you first touch them). In Ableton, switch on **Configure** in the device panel first, then move
   the knob, to add it to the panel.
+* Fruitcase Instrument: the **...** menu sets the pitch bend range (2 semitones unless you change it).
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.
 

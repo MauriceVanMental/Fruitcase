@@ -20,6 +20,7 @@ constexpr Tag kPLAT = tag ("PLAT");
 constexpr Tag kPMAP = tag ("PMAP");
 constexpr Tag kDATA = tag ("DATA");
 constexpr Tag kPNAM = tag ("PNAM"); // optional, written only when non-empty (added 2026-12)
+constexpr Tag kPBND = tag ("PBND"); // optional, written only when not the default (added 2026-12)
 
 void putU32 (Bytes& out, std::uint32_t v)
 {
@@ -129,6 +130,9 @@ std::optional<PluginState> readV3 (Reader& r, std::string* error)
         else if (c.tag == kABSP) s.absPath  = toString (c.data);
         else if (c.tag == kPLAT) s.platform = toString (c.data);
         else if (c.tag == kPNAM) s.presetName = toString (c.data);
+        else if (std::uint32_t range = 0; c.tag == kPBND && c.data.size() == 4 && Reader (c.data.data(), 4).u32 (range)
+                                          && range >= 1 && range <= (std::uint32_t) kMaxBendRange)
+            s.bendRange = (int) range; // anything else is kept as an unknown chunk
         else if (c.tag == kDATA) { s.data = std::move (c.data); haveData = true; }
         else if (c.tag == kPMAP)
         {
@@ -158,9 +162,10 @@ Bytes write (const PluginState& s)
     out.insert (out.end(), std::begin (kMagic), std::end (kMagic));
     putU32 (out, kCurrentVersion);
 
-    // PNAM is left out when empty, so a state without a preset name is written exactly as before.
+    // PNAM and PBND are left out when they say nothing, so a state without them is written exactly as before.
     const bool hasName = ! s.presetName.empty();
-    const auto count = 6 + (hasName ? 1 : 0) + s.unknownChunks.size();
+    const bool hasRange = s.bendRange != kDefaultBendRange;
+    const auto count = 6 + (hasName ? 1 : 0) + (hasRange ? 1 : 0) + s.unknownChunks.size();
     putU32 (out, static_cast<std::uint32_t> (count));
 
     putChunk (out, kPLID, s.pluginId);
@@ -172,6 +177,12 @@ Bytes write (const PluginState& s)
     for (auto v : s.paramMap) putU32 (pmap, static_cast<std::uint32_t> (v));
     putChunk (out, kPMAP, pmap.data(), pmap.size());
     if (hasName) putChunk (out, kPNAM, s.presetName);
+    if (hasRange)
+    {
+        Bytes range;
+        putU32 (range, static_cast<std::uint32_t> (s.bendRange));
+        putChunk (out, kPBND, range.data(), range.size());
+    }
 
     for (const auto& c : s.unknownChunks)
         putChunk (out, c.tag, c.data.data(), c.data.size());

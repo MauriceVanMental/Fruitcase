@@ -510,7 +510,10 @@ void FruitcaseProcessor::handleMidi (const juce::MidiMessage& m)
         else hosted->noteOff (m.getNoteNumber(), ch);
     }
     else if (m.isPitchWheel())
-        hosted->pitchBend ((float) (m.getPitchWheelValue() - 8192) / 8192.0f * 200.0f); // +-2 semitones
+    {
+        wheel = (float) (m.getPitchWheelValue() - 8192) / 8192.0f;
+        sendPitchBend();
+    }
 
     // Controllers, aftertouch and program changes also go to plugins that want raw MIDI.
     if (m.isController() || m.isAftertouch() || m.isChannelPressure() || m.isProgramChange())
@@ -532,6 +535,19 @@ void FruitcaseProcessor::handleMidi (const juce::MidiMessage& m)
         resetSustain();
         hosted->allNotesOff();
     }
+}
+
+void FruitcaseProcessor::sendPitchBend()
+{
+    sentBendRange = bendRange;
+    hosted->pitchBend (wheel * 100.0f * (float) sentBendRange);
+}
+
+void FruitcaseProcessor::setBendRange (int semitones)
+{
+    semitones = juce::jlimit (1, state::kMaxBendRange, semitones);
+    if (bendRange.exchange (semitones) != semitones)
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); // the project has something to save
 }
 
 void FruitcaseProcessor::resetSustain()
@@ -653,6 +669,7 @@ void FruitcaseProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     hosted->setTransport (transport);
 
     sendSlotValues();
+    if (bendRange != sentBendRange) sendPitchBend(); // changed while the wheel may be held
 
     // Sample-accurate MIDI: render up to each event, then apply it.
     int pos = 0;
@@ -687,6 +704,7 @@ void FruitcaseProcessor::getStateInformation (juce::MemoryBlock& dest)
             ps.relPath = hostedEntry->relPath;
             ps.absPath = hostedEntry->dll.string();
             ps.presetName = presetName.toStdString();
+            ps.bendRange = bendRange;
             ps.unknownChunks = carriedChunks; // chunks from a newer Fruitcase survive a resave
         }
     }
@@ -739,6 +757,7 @@ void FruitcaseProcessor::setStateInformation (const void* data, int size)
     {
         const juce::ScopedLock sl (hostLock);
         carriedChunks = std::move (s->unknownChunks);
+        bendRange = s->bendRange;
     }
     if (! s->presetName.empty())
     {

@@ -241,9 +241,18 @@ void FruitcaseEditor::showMoreMenu()
 {
     auto& u = processor.getUpdates();
     const bool automatic = u.isAutomatic();
-    enum { check = 1, toggle, website };
+    enum { check = 1, toggle, website, bendBase = 100 }; // bendBase + semitones
     juce::PopupMenu menu;
     menu.addSectionHeader ("Fruitcase " + u.getCurrentVersion());
+    if constexpr (FruitcaseProcessor::isInstrument())
+    {
+        juce::PopupMenu bend;
+        const int current = processor.getBendRange();
+        for (int semitones : { 1, 2, 3, 4, 5, 7, 12, 24, 36, 48 })
+            bend.addItem (bendBase + semitones, juce::String (semitones) + (semitones == 1 ? " semitone" : " semitones"), true, semitones == current);
+        menu.addSubMenu ("Pitch bend range", bend);
+        menu.addSeparator();
+    }
     menu.addItem (check, "Check for updates now", u.getState() == update::UpdateChecker::State::idle);
     menu.addItem (toggle, "Check for updates daily", true, automatic);
     menu.addSeparator();
@@ -258,6 +267,7 @@ void FruitcaseEditor::showMoreMenu()
                                 updates.checkNow();
                                 safe->showNotice ("Checking for updates...");
                             }
+                            if (result > bendBase) safe->processor.setBendRange (result - bendBase);
                             if (result == toggle) updates.setAutomatic (! automatic);
                             if (result == website) juce::URL (update::releasesPageUrl()).launchInDefaultBrowser();
                         });

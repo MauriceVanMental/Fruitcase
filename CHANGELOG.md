@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 ### Added
+- Fruitcase Instrument has a pitch bend range, from 1 to 48 semitones: "..." menu, "Pitch bend range". It's saved with the
+  project. The default is 2, as before.
 - The top bar shows the name and value of the knob you're moving in the FL plugin's window.
 - Fruitcase Effect has a sidechain input. Pick the source in your DAW first, then set the FL plugin's own sidechain field to 1
   (Fruity Limiter, Vocodex, Transmitter, Transporter, Frequency Shifter's ring mod, …). Pressure also

@@ -21,6 +21,9 @@ struct Chunk
     Bytes data;
 };
 
+// How far the pitch wheel bends a note, in semitones.
+constexpr int kDefaultBendRange = 2, kMaxBendRange = 48;
+
 // Everything Fruitcase persists for one hosted FL plugin.
 struct PluginState
 {
@@ -31,6 +34,7 @@ struct PluginState
     std::vector<std::int32_t> paramMap; // slot index -> hosted parameter index (-1 = unused)
     Bytes data;                     // hosted plugin's own state, opaque
     std::string presetName;         // last loaded/saved FL preset ("" = none); optional PNAM chunk
+    int bendRange = kDefaultBendRange; // semitones, 1 to kMaxBendRange; optional PBND chunk
     std::vector<Chunk> unknownChunks; // chunks from newer writers, preserved on rewrite
     std::uint32_t sourceVersion = 3;  // version the blob was read from
 };
