@@ -13,6 +13,7 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 * AAX for Pro Tools (needs Avid signing).
 
 ## Done
+* **v0.1.5** (2026-12-25): the installer offers to close a DAW that still has Fruitcase loaded.
 * **v0.1.4** (2026-12-25): sidechain input and extra outputs for effects, pitch bend range, dragging audio out of Edison,
   FLEX packs downloaded in FL Studio, EQUO and Multiband Delay follow their controls.
 * **v0.1.3** (2026-12-24): FLEX plays with FL Studio 26.2.3, ZGameEditor Visualizer shows its visuals, clickable pianos in

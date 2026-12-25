@@ -4,6 +4,8 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.5] - 2026-12-25
 ### Fixed
 - The installer notices when a DAW still has Fruitcase loaded and offers to close it. It stopped with "DeleteFile failed; code 5"
   instead; if you see that in an older installer, close your DAW and click "Try again".
@@ -108,7 +110,8 @@ Clicking the piano, the Transistor Bass work, the 128 slots and the fix for shor
 - Only knob-style FL parameters can be undone in the DAW. Edits that aren't parameters (envelope and
   curve drawing, sample loads) are part of the plugin's saved state but not of the DAW's undo history.
 
-[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/MauriceVanMental/Fruitcase/compare/v0.1.1...v0.1.2
