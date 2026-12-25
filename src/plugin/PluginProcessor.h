@@ -62,6 +62,9 @@ public:
     flhost::HostedPlugin* getHosted() const { return hosted.get(); }
     juce::String getLoadedId() const { return hostedEntry ? juce::String (hostedEntry->id) : juce::String(); }
     juce::String getStatusText() const;
+    // The knob last moved in the FL plugin's window, as "name: value". The count goes up with every move.
+    int getKnobMoves() const { return knobMoves; }
+    juce::String getMovedKnobText() const;
 
     // Presets of the loaded plugin (FL's .fst files, for some plugins also their own format).
     const std::vector<flhost::PresetEntry>& getPresets() const { return presets; }
@@ -107,6 +110,7 @@ private:
     // hostLock when the plugin is swapped). paramSlot is the reverse map, message thread only.
     std::array<std::atomic<int>, kNumSlots> slotParam {};
     std::vector<int> paramSlot;
+    int knobMoves = 0, movedKnob = -1;      // moves by the user in the FL plugin's window, message thread only
     std::vector<float> lastKnown;           // last value seen per FL parameter (the value before a first move)
     std::vector<std::int32_t> pendingMap;   // slot map of a state being restored, applied by loadPlugin
     // When the DAW last sent each slot to the plugin (ms counter). The plugin then reports that

@@ -5,6 +5,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 ### Added
+- The top bar shows the name and value of the knob you're moving in the FL plugin's window.
 - Fruitcase Effect has a sidechain input. Pick the source in your DAW first, then set the FL plugin's own sidechain field to 1
   (Fruity Limiter, Vocodex, Transmitter, Transporter, Frequency Shifter's ring mod, …). Pressure also
   needs its Detector menu set to "Sidechain".

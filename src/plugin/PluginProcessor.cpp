@@ -374,6 +374,8 @@ void FruitcaseProcessor::timerCallback()
         if (v < 0.0f) continue;
         const float before = std::exchange (lastKnown[(size_t) p], v);
         int i = paramSlot[(size_t) p];
+        const bool echo = i >= 0 && ! dragging[(size_t) i] && now - hostSetMs[(size_t) i].load() < kEchoMs;
+        if (v != before && ! echo) { movedKnob = p; ++knobMoves; }
         if (i < 0)
         {
             if (v == before) continue;
@@ -383,7 +385,7 @@ void FruitcaseProcessor::timerCallback()
         const auto idx = (size_t) i;
         // Within kEchoMs of the DAW setting this slot, a report from the plugin is our own echo,
         // unless a drag is open: then it is the user (the DAW's echoes of the drag keep hostSetMs fresh).
-        if (! dragging[idx] && now - hostSetMs[idx].load() < kEchoMs)
+        if (echo)
         {
             trace::event (this, "fl.knobMoved(echoIgnored)", i, v);
             continue;
@@ -743,6 +745,23 @@ void FruitcaseProcessor::setStateInformation (const void* data, int size)
         selectPresetByName (juce::String (s->presetName));
         sendChangeMessage();
     }
+}
+
+// FL plugins write their texts in the Windows code page; a sign like the degree isn't valid UTF-8.
+static juce::String fromPlugin (const std::string& s)
+{
+    if (juce::CharPointer_UTF8::isValidString (s.data(), (int) s.size())) return juce::String::fromUTF8 (s.data(), (int) s.size());
+    juce::String text;
+    for (const char c : s) text += (juce::juce_wchar) (unsigned char) c;
+    return text;
+}
+
+juce::String FruitcaseProcessor::getMovedKnobText() const
+{
+    if (! hosted || movedKnob < 0 || movedKnob >= hosted->numParams()) return {};
+    const auto name = fromPlugin (flhost::displayParamName (hosted->paramName (movedKnob))).trim();
+    const auto value = fromPlugin (hosted->paramText (movedKnob)).trim();
+    return value.isEmpty() ? name : name + ": " + value;
 }
 
 juce::String FruitcaseProcessor::getStatusText() const

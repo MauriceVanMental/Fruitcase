@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 
 #include <map>
+#include <utility>
 
 namespace fruitcase
 {
@@ -54,6 +55,7 @@ FruitcaseEditor::FruitcaseEditor (FruitcaseProcessor& p) : AudioProcessorEditor 
     processor.getUpdates().addChangeListener (this);
     processor.onHostedEditorResized = [this] (int w, int h) { fitToHostedEditor (w, h); };
 
+    knobMovesShown = processor.getKnobMoves();
     setSize (720, kBarHeight + 200);
     refresh();
     processor.getUpdates().editorOpened();
@@ -148,7 +150,11 @@ void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
         return;
     }
     // Re-attach the FL editor only when a different plugin instance is loaded (not on preset changes).
-    if (processor.getHosted() != attachedPlugin) detachHostedEditor();
+    if (processor.getHosted() != attachedPlugin)
+    {
+        detachHostedEditor();
+        noticeTicks = 0; // it may name a knob of the previous plugin
+    }
     refresh();
     attachHostedEditor();
 }
@@ -156,16 +162,18 @@ void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 void FruitcaseEditor::timerCallback()
 {
     if (! hostedEditorOpen && processor.getHosted() != nullptr) attachHostedEditor();
+    if (std::exchange (knobMovesShown, processor.getKnobMoves()) != processor.getKnobMoves())
+        if (const auto text = processor.getMovedKnobText(); text.isNotEmpty()) showNotice (text, 3000);
     if (noticeTicks > 0 && --noticeTicks == 0) status.setText (processor.getStatusText(), juce::dontSendNotification);
     if (processor.getUpdates().getState() == update::UpdateChecker::State::downloading) refreshUpdateButton(); // percent
 }
 
 // --- updates ---------------------------------------------------------------------------------------
 
-void FruitcaseEditor::showNotice (const juce::String& text)
+void FruitcaseEditor::showNotice (const juce::String& text, int ms)
 {
     status.setText (text, juce::dontSendNotification);
-    noticeTicks = 6000 / 50;
+    noticeTicks = ms / 50;
 }
 
 void FruitcaseEditor::refreshUpdateButton()
