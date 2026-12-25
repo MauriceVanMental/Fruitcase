@@ -6,7 +6,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 ### Added
 - Fruitcase Effect has a sidechain input. Pick the source in your DAW first, then set the FL plugin's own sidechain field to 1
-  (Fruity Limiter, Vocodex, Transmitter, Transporter, Frequency Shifter's ring mod, …).
+  (Fruity Limiter, Vocodex, Transmitter, Transporter, Frequency Shifter's ring mod, …). Pressure also
+  needs its Detector menu set to "Sidechain".
 - Fruitcase Effect has three more stereo outputs, for FL plugins that send to other mixer tracks (Frequency Splitter, Fruity
   Send, Fruity Stereo Shaper, Transmitter). Output 1, 2 or 3 in the plugin is "Output 2", "Output 3" or "Output 4" in the DAW.
 
