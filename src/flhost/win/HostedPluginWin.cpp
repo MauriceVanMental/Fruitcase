@@ -818,6 +818,10 @@ public:
             allNotesOff();
             FC_GUARD ("DestroyObject", plug->DestroyObject());
         }
+        // FL's font library starts threads and doesn't wait for them when it's unloaded: loaded again right away (a plugin
+        // removed and added), it crashed the DAW. Once loaded it stays.
+        HMODULE fonts = nullptr;
+        GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_PIN, L"QuickFontCache_x64.dll", &fonts);
         if (module != nullptr && ! crashed.load()) FreeLibrary (module);
         if (appWindow != nullptr) DestroyWindow (appWindow);
     }
@@ -1330,8 +1334,24 @@ public:
             SetWindowPos ((HWND) plug->EditorHandle, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    // FLEX's preset list and library page take the keyboard focus when clicked. The DAW then gets no more keys, so its
+    // computer MIDI keyboard falls silent. Give the focus back to the window around the plugin, which passes keys on to
+    // the DAW, unless the user is typing in a text field. Other windows (menus, dialogs) aren't touched.
+    void returnKeyboardFocus()
+    {
+        if (! editorOpen || crashed.load()) return;
+        const HWND editor = (HWND) plug->EditorHandle, focus = GetFocus();
+        if (focus == nullptr || editor == nullptr || (focus != editor && ! IsChild (editor, focus))) return;
+        if (GetCapture() != nullptr || GetKeyState (VK_LBUTTON) < 0 || GetKeyState (VK_RBUTTON) < 0) return; // still clicking
+        wchar_t name[64] {};
+        GetClassNameW (focus, name, 64);
+        if (wcsstr (name, L"Edit") != nullptr || wcsstr (name, L"Memo") != nullptr) return; // TQuickEdit, TSynEdit, ...
+        if (const HWND parent = GetParent (editor)) SetFocus (parent);
+    }
+
     void idle() override
     {
+        returnKeyboardFocus();
         if (wantIdle) FC_GUARD ("Idle", plug->Idle_Public());
     }
 

@@ -11,6 +11,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Send, Fruity Stereo Shaper, Transmitter). Output 1, 2 or 3 in the plugin is "Output 2", "Output 3" or "Output 4" in the DAW.
 
 ### Fixed
+- FLEX no longer keeps the computer keyboard to itself after you click a preset or the library, so you can go on playing
+  notes with it in the DAW. Typing in FLEX's search field works as before.
+- A rare crash when an FL plugin was removed and another one added right after.
 - Dragging a sample out of Edison into the DAW works. The DAW got the name of a file that didn't exist ("cannot be read").
   The files are kept in `%APPDATA%\Fruitcase\Recordings`; don't delete them while a project uses them.
 - FLEX presets from the newer packs (Core 808s, Core Synths) have sound. They were silent, and so was every preset picked
