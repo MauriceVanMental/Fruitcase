@@ -4,6 +4,9 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- The installer notices when a DAW still has Fruitcase loaded and offers to close it. It stopped with "DeleteFile failed; code 5"
+  instead; if you see that in an older installer, close your DAW and click "Try again".
 
 ## [0.1.4] - 2026-12-25
 ### Added

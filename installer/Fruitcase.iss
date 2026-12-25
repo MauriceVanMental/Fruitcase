@@ -48,7 +48,9 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ; Plugin DLLs are locked while a DAW has them loaded: offer to close such apps, never restart them.
+; Inno Setup only checks .exe, .dll and .chm files by default, so the plugin extensions must be listed.
 CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.vst3,*.clap
 RestartApplications=no
 
 [Languages]
