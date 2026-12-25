@@ -91,6 +91,10 @@ Thank you to everyone who contributes to Fruitcase:
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support
+Fruitcase is free and will stay free. If you'd like to say thanks, you can [leave a tip on Ko-fi](https://ko-fi.com/somewhatpaid).
+It's completely optional and doesn't unlock anything. Bug reports and testing help just as much.
+
 ## License
 [AGPL-3.0](LICENSE).
 
