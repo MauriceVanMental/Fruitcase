@@ -71,7 +71,9 @@ consequences:
 - **`FHD_GetProgPath` (29) takes a folder kind in `index`**: 0 = FL's folder (`<FL>\`, with trailing `\`),
   1 = where the project's audio goes, 7 = the shared DLL folder `<FL>\Shared\`. Edison asks for 1 when a sample is dragged out
   of its window; answered with `%APPDATA%\Fruitcase\Recordings\`, a permanent folder because the DAW goes on using the file.
-  Edison writes the file only when the drop is accepted (after `GiveFeedback` with an effect), under a new name each time;
+  Edison writes the file only when the drop is accepted (after `GiveFeedback` with an effect), under a new name each time.
+  Ableton opens the file while it's still hovering and refuses a missing one, so Fruitcase redirects the plugin's import of
+  `DoDragDrop` (`src/flhost/win/DragFiles.h`): Edison is told of a drop first, and the real drag starts with the file in place;
   recordings are named `<project> - <date>.wav`, with the project from `FHD_GetProjectInfo` (61) index 4 (read as ANSI, though the SDK says `PWideChar`). FLEX's sample engines (`Engine_x64.dll`, `EngineV2_x64.dll`)
   load `<index 7>oggio_x64.dll` and `EasyFLAC_x64.dll` from it when FLEX starts; answered with `<FL>\` they
   showed "Could not find oggio DLL/dylib at <FL>\oggio_x64.dll" (titles "FLEX Editor" and "FLEX2") and

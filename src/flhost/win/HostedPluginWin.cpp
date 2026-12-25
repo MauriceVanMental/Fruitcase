@@ -12,6 +12,7 @@
 
 #include <fp_plugclass.h>
 
+#include "DragFiles.h"
 #include "../TransistorBass.h"
 #include "../HostedPlugin.h"
 #include "../PluginPianoNotes.h"
@@ -1639,6 +1640,8 @@ std::unique_ptr<HostedPlugin> HostedPlugin::load (const fs::path& dll, const fs:
         if (error) *error = "LoadLibrary failed (error " + std::to_string (GetLastError()) + ")";
         return nullptr;
     }
+
+    dragfiles::install (m);
 
     auto p = std::make_unique<WinHostedPlugin> (m, flInstallDir, std::move (callbacks));
     if (! p->create (error)) return nullptr;
