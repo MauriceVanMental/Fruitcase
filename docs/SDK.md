@@ -88,6 +88,9 @@ consequences:
   their render methods are abstract and raise Delphi's "Abstract Error". Effects pass audio through.
 - **`TriggerVoice` may return `FVH_Null` (-1)** when the plugin refuses a note (FL Keys before its
   wavetables load, empty FPC pads). The handle must never be passed back (FL Keys crashed reading -1+0x54).
+- **`FPF_WantNewTick` plugins need `NewTick` before each tick** (96 per quarter note), also while the song is stopped, on the
+  audio thread, with rendering split there. EQUO and Multiband Delay apply their band edits and their morph in it: without the
+  call EQUO keeps the sound it was loaded with. 27 plugins in FL 2026 set the flag, among them the controllers and Patcher.
 - **A voice has two different pitches.** `InitLevels.Pitch` is the key: `note * 100`, from MIDI note 0. Drum plugins
   pick their pad from it (FPC computes `(Pitch + 50) / 100`). `FinalLevels.Pitch` is how the voice sounds, in cents
   from middle C: `(note - 60) * 100` plus pitch bend. Synths play this one; sending `note * 100` there plays

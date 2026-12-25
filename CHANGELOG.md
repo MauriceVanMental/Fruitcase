@@ -12,6 +12,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   Send, Fruity Stereo Shaper, Transmitter). Output 1, 2 or 3 in the plugin is "Output 2", "Output 3" or "Output 4" in the DAW.
 
 ### Fixed
+- EQUO and Multiband Delay react to their controls: moving the bands or Morph after loading changed neither EQUO's sound nor the
+  moving lines in both plugins' windows. Projects in which you adjusted EQUO can sound slightly different now, as they would in FL.
 - FLEX no longer keeps the computer keyboard to itself after you click a preset or the library, so you can go on playing
   notes with it in the DAW. Typing in FLEX's search field works as before.
 - A rare crash when an FL plugin was removed and another one added right after.

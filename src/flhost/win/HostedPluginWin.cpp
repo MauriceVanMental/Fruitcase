@@ -911,6 +911,8 @@ public:
         {
             ++songJumps;
             FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SongPosChanged, 0, 0));
+            const double tick = t.ppqPosition * kPPQ;
+            samplesToTick = (std::ceil (tick) - tick) * samplesPerTick();
         }
         transport = t;
         host.ppq = t.ppqPosition;
@@ -1032,6 +1034,24 @@ public:
         expectedPpq = host.ppq;
     }
 
+    double samplesPerTick() const { return sampleRate * 60.0 / (transport.tempo * kPPQ); }
+
+    // Audio thread. Plugins with FPF_WantNewTick are called before each song tick, also while the song is stopped, and
+    // rendered no further than the next one. EQUO and Multiband Delay move their morph along in this call. Returns how
+    // many of the next `len` samples to render.
+    int startTick (int len)
+    {
+        if ((info_.flags & FPF_WantNewTick) == 0) return len;
+        if (samplesToTick <= 0.0)
+        {
+            FC_GUARD ("NewTick", plug->NewTick());
+            samplesToTick = std::max (1.0, samplesToTick + samplesPerTick());
+        }
+        len = (int) std::min ((double) len, std::ceil (samplesToTick));
+        samplesToTick -= len;
+        return len;
+    }
+
     // Audio thread. Uses a channel of its own, so releasing a key never ends the same note played by the DAW.
     // The plugin sees it as colour 0, as in Fruit2Live (FPV_GetColor).
     void playPianoNotes()
@@ -1087,7 +1107,7 @@ public:
         int done = 0;
         while (done < n)
         {
-            const int len = std::min (n - done, blockSize);
+            const int len = startTick (std::min (n - done, blockSize));
             float* buf = scratch.data();
             auto* wav = reinterpret_cast<PWAV32FS> (buf);
             host.currentBuffer = buf;
@@ -1566,6 +1586,7 @@ private:
     bool tempoSynced = false;   // Transistor Bass
     Transport transport;
     double expectedPpq = 0.0;
+    double samplesToTick = 0.0; // until the next NewTick
     double pauseWaitLeft = 0.0; // ms the current block may still wait for a pause to end
     bool longPause = false;     // the last wait ran out
     TTimeSigInfo timeSig {};
