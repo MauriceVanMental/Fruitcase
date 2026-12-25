@@ -48,11 +48,15 @@ off in the **...** menu.
   plugin, in the order you first touch them). In Ableton, switch on **Configure** in the device panel first, then move
   the knob, to add it to the panel.
 * Fruitcase Instrument: the **...** menu sets the pitch bend range (2 semitones unless you change it).
+* Fruitcase Effect has a sidechain input: pick the source in your DAW first, then set the FL plugin's own sidechain field
+  to 1. Pressure also needs its Detector menu set to "Sidechain".
+* Fruitcase Effect has three extra stereo outputs. Output 1, 2 or 3 in the FL plugin is "Output 2", "Output 3" or
+  "Output 4" in the DAW.
 * Everything is saved with your DAW project. If the FL plugin is missing when a project opens, Fruitcase
   shows a message and keeps the settings unchanged.
 
-## Status (2026-12-24)
-Beta: the current version is v0.1.3. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
+## Status (2026-12-25)
+Beta: the current version is v0.1.4. Tested in Ableton Live 12. DAW knobs and automation move FL parameters correctly, and undo (Ctrl+Z) of FL
 knob moves works. Sustain pedal support is new and not tested in a DAW yet. 138 of FL Studio 2026's 141 plugins load.
 
 v0.1.0 played FL instruments five octaves too high, so please update. If you moved your notes down to make up for it,

@@ -13,6 +13,8 @@ What's planned for Fruitcase, roughly in order. See the [changelog](../CHANGELOG
 * AAX for Pro Tools (needs Avid signing).
 
 ## Done
+* **v0.1.4** (2026-12-25): sidechain input and extra outputs for effects, pitch bend range, dragging audio out of Edison,
+  FLEX packs downloaded in FL Studio, EQUO and Multiband Delay follow their controls.
 * **v0.1.3** (2026-12-24): FLEX plays with FL Studio 26.2.3, ZGameEditor Visualizer shows its visuals, clickable pianos in
   plugin windows, 128 automation slots.
 * **v0.1.2** (2026-12-23): Sawer, Sakura, Minisynth, GMS and Morphine play, missing presets, tempo sync and automation fixes.
