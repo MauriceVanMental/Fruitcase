@@ -125,8 +125,6 @@ consequences:
   returns that translation without applying it (how Fruitcase reads values back). Many parameters are stepped,
   so a value set from the DAW comes back rounded to the nearest step. `flprobe --params N` prints raw and
   normalized values.
-- **`FHD_GetMixingTime` (36) and `FHD_GetPlaybackTime` (37), format 3** (ms since the sound card started) must run while the song
-  is stopped. Edison asks for it all the time; when it stood still, "on input" recording never started.
 - **`FHD_LocateDataFile` (14)** is answered by searching the FL data folders (logged). Names
   starting with `%FLStudioFactoryData%\` are relative to FL's own folder (FPC's samples).
 - **`FHD_CheckProdCode` (26)** is the licence query (e.g. product 37040 for Sytrus). It's answered 0

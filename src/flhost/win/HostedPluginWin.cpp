@@ -1008,7 +1008,6 @@ public:
     // The DAW gives the position once per block, but a block is rendered in pieces (one per MIDI event).
     void advanceSong (int samples)
     {
-        runningMs = runningMs.load() + samples * 1000.0 / sampleRate; // also while the song is stopped
         if (transport.playing) host.ppq = host.ppq.load() + samples * transport.tempo / (60.0 * sampleRate);
         expectedPpq = host.ppq;
     }
@@ -1449,7 +1448,6 @@ private:
     HWND appWindow = nullptr;
     fs::path flDir;
     std::string progPath, sharedPath, recordingsPath;
-    std::atomic<double> runningMs { 0.0 }; // audio processed so far (FHD_GetMixingTime, format 3)
     HostCallbacks callbacks;
     Host host;
     TFruityPlug* plug = nullptr;
@@ -1576,9 +1574,7 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
                 t->t2 = 0.0;
                 return 0;
             }
-            // 3 = ms since the sound card started: it runs while the song is stopped too. With a clock that stands
-            // still, Edison's "on input" recording never starts.
-            t->t = index == 0 ? beats : index == 3 ? runningMs.load() : beats * 60000.0 / transport.tempo;
+            t->t = index == 0 ? beats : beats * 60000.0 / transport.tempo;
             t->t2 = 0.0;
             return 1;
         }
