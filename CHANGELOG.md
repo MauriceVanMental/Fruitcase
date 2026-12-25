@@ -7,6 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Dragging a sample out of Edison into the DAW works. The DAW got the name of a file that didn't exist ("cannot be read").
   The files are kept in `%APPDATA%\Fruitcase\Recordings`; don't delete them while a project uses them.
+- Edison records "on input" while the song is stopped. The record button lit up, but nothing was recorded.
 - FLEX presets from the newer packs (Core 808s, Core Synths) have sound. They were silent, and so was every preset picked
   after one of them.
 - FLEX shows the sound packs you downloaded in FL Studio. It uses FL Studio's own FLEX folder now, so packs and favourites are
