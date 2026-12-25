@@ -1446,7 +1446,7 @@ private:
     HMODULE module = nullptr;
     HWND appWindow = nullptr;
     fs::path flDir;
-    std::string progPath, sharedPath;
+    std::string progPath, sharedPath, recordingsPath;
     HostCallbacks callbacks;
     Host host;
     TFruityPlug* plug = nullptr;
@@ -1528,9 +1528,20 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
     switch (id)
     {
         // index = folder kind: 7 = FL's shared DLL folder (FLEX's engines load oggio_x64.dll and
-        // EasyFLAC_x64.dll from it), anything else = FL's folder.
-        case FHD_GetProgPath:       return (intptr_t) (index == 7 ? sharedPath.c_str() : progPath.c_str());
+        // EasyFLAC_x64.dll from it); 1 = where the project's audio goes: Edison writes the sample dragged
+        // out of its window there, and the DAW goes on using that file, so it mustn't be a temporary
+        // folder; anything else = FL's folder.
+        case FHD_GetProgPath:
+            if (index == 1)
+            {
+                recordingsPath = pathmgr::privateFolder ("Recordings");
+                if (! recordingsPath.empty()) return (intptr_t) recordingsPath.c_str();
+            }
+            return (intptr_t) (index == 7 ? sharedPath.c_str() : progPath.c_str());
         case FHD_GetInstance:       return (intptr_t) module;
+        // Index 4 = the project's file name without extension (ANSI, not the PWideChar the SDK says); Edison puts it in front of the date when it
+        // names a recording. A DAW doesn't tell its project's name.
+        case FHD_GetProjectInfo:    return index == 4 ? (intptr_t) "Fruitcase" : 0;
         case FHD_GetMainFormHandle: return 0;
         case FHD_WantIdle:          wantIdle = value != 0; return 0;
         case FHD_WantMIDIInput:     wantMidiIn = value != 0; return 0;

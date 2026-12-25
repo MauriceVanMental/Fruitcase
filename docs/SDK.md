@@ -69,7 +69,10 @@ consequences:
   `0x415` (else it finds no packs and stays silent). That FLEX is recognized by its question for `0x421`, asked just before,
   which older ones never ask. `0x421` itself is optional (FLEX looks for a file per pack there) and has no answer.
 - **`FHD_GetProgPath` (29) takes a folder kind in `index`**: 0 = FL's folder (`<FL>\`, with trailing `\`),
-  7 = the shared DLL folder `<FL>\Shared\`. FLEX's sample engines (`Engine_x64.dll`, `EngineV2_x64.dll`)
+  1 = where the project's audio goes, 7 = the shared DLL folder `<FL>\Shared\`. Edison asks for 1 when a sample is dragged out
+  of its window; answered with `%APPDATA%\Fruitcase\Recordings\`, a permanent folder because the DAW goes on using the file.
+  Edison writes the file only when the drop is accepted (after `GiveFeedback` with an effect), under a new name each time;
+  recordings are named `<project> - <date>.wav`, with the project from `FHD_GetProjectInfo` (61) index 4 (read as ANSI, though the SDK says `PWideChar`). FLEX's sample engines (`Engine_x64.dll`, `EngineV2_x64.dll`)
   load `<index 7>oggio_x64.dll` and `EasyFLAC_x64.dll` from it when FLEX starts; answered with `<FL>\` they
   showed "Could not find oggio DLL/dylib at <FL>\oggio_x64.dll" (titles "FLEX Editor" and "FLEX2") and
   "Could not find EasyFLAC DLL ..." and played nothing. Other indices answer `<FL>\`.
