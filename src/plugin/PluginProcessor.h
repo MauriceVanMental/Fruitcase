@@ -59,6 +59,8 @@ public:
     const std::vector<flhost::FlPluginEntry>& getAvailablePlugins() const { return available; }
     bool loadPlugin (const flhost::FlPluginEntry&, const state::Bytes* stateToRestore = nullptr);
     void unloadPlugin();
+    bool hasCrashed() const { return hosted && hosted->isCrashed(); }
+    bool reloadCrashed(); // starts the crashed plugin again, with its settings from just before the crash
     flhost::HostedPlugin* getHosted() const { return hosted.get(); }
     juce::String getLoadedId() const { return hostedEntry ? juce::String (hostedEntry->id) : juce::String(); }
     juce::String getStatusText() const;
@@ -148,7 +150,7 @@ private:
     std::vector<flhost::FlPluginEntry> restorable; // may be loaded from a saved project (includes hidden ones)
 
     juce::CriticalSection hostLock; // guards `hosted` against the audio thread
-    std::unique_ptr<flhost::HostedPlugin> hosted;
+    flhost::HostedPluginPtr hosted;
     std::optional<flhost::FlPluginEntry> hostedEntry;
     std::vector<flhost::PresetEntry> presets;
     int currentPreset = -1;

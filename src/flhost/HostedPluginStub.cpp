@@ -4,8 +4,8 @@
 
 namespace fruitcase::flhost
 {
-std::unique_ptr<HostedPlugin> HostedPlugin::load (const std::filesystem::path&, const std::filesystem::path&,
-                                                  HostCallbacks, std::string* error)
+HostedPluginPtr HostedPlugin::load (const std::filesystem::path&, const std::filesystem::path&,
+                                    HostCallbacks, std::string* error)
 {
     if (error) *error = "FL plugin hosting is not implemented on this platform yet";
     return nullptr;

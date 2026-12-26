@@ -47,6 +47,11 @@ FruitcaseEditor::FruitcaseEditor (FruitcaseProcessor& p) : AudioProcessorEditor 
     updateButton.setColour (juce::TextButton::textColourOffId, colours::background);
     addChildComponent (updateButton);
 
+    reloadButton.onClick = [this] { processor.reloadCrashed(); };
+    reloadButton.setColour (juce::TextButton::buttonColourId, colours::accent);
+    reloadButton.setColour (juce::TextButton::textColourOffId, colours::background);
+    addChildComponent (reloadButton);
+
     status.setColour (juce::Label::textColourId, juce::Colours::white.withAlpha (0.75f));
     status.setFont (juce::FontOptions (13.0f));
     addAndMakeVisible (status);
@@ -82,11 +87,15 @@ void FruitcaseEditor::paint (juce::Graphics& g)
         auto area = getLocalBounds().withTrimmedTop (kBarHeight).reduced (24);
         g.setColour (colours::accent);
         g.setFont (juce::FontOptions (24.0f, juce::Font::bold));
-        g.drawText (JucePlugin_Name, area.removeFromTop (36), juce::Justification::centredLeft);
+        const bool crashed = processor.hasCrashed();
+        g.drawText (crashed ? processor.getLoadedId() + " crashed" : juce::String (JucePlugin_Name), area.removeFromTop (36),
+                    juce::Justification::centredLeft);
         g.setColour (juce::Colours::white.withAlpha (0.6f));
         g.setFont (juce::FontOptions (14.0f));
-        g.drawFittedText ("Pick a plugin above. Fruitcase uses the FL Studio plugins installed on this computer "
-                          "and never changes how they handle licensing.",
+        g.drawFittedText (crashed ? "Your settings are kept, and saving the project is safe. Reload starts the plugin again with its "
+                                    "settings from just before the crash."
+                                  : "Pick a plugin above. Fruitcase uses the FL Studio plugins installed on this computer "
+                                    "and never changes how they handle licensing.",
                           area.removeFromTop (60), juce::Justification::topLeft, 3);
     }
 }
@@ -112,6 +121,7 @@ void FruitcaseEditor::resized()
     saveButton.setBounds (bar.removeFromLeft (46));
     bar.removeFromLeft (10);
     status.setBounds (bar);
+    reloadButton.setBounds (24, kBarHeight + 24 + 36 + 60 + 8, 120, 30); // below the text drawn by paint
     if (hostedEditorOpen)
         if (auto* h = processor.getHosted())
             h->moveEditor (0, (int) std::lround (kBarHeight * physicalScale()));
@@ -136,9 +146,11 @@ void FruitcaseEditor::refresh()
     presetButton.setButtonText (cur >= 0 ? juce::String (presets[(size_t) cur].name)
                                 : name.isNotEmpty() ? name
                                 : presets.empty() ? juce::String ("No presets") : juce::String ("Presets"));
-    for (auto* b : { &prevButton, &presetButton, &nextButton }) b->setEnabled (! presets.empty());
     auto* hosted = processor.getHosted();
-    saveButton.setEnabled (hosted != nullptr && ! hosted->isCrashed());
+    const bool crashed = processor.hasCrashed();
+    reloadButton.setVisible (crashed);
+    for (auto* b : { &prevButton, &presetButton, &nextButton }) b->setEnabled (! presets.empty() && ! crashed);
+    saveButton.setEnabled (hosted != nullptr && ! crashed);
     repaint();
 }
 
@@ -150,7 +162,8 @@ void FruitcaseEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
         return;
     }
     // Re-attach the FL editor only when a different plugin instance is loaded (not on preset changes).
-    if (processor.getHosted() != attachedPlugin)
+    // A crashed plugin's window is dead: take it away and show the Reload button instead.
+    if (processor.getHosted() != attachedPlugin || processor.hasCrashed())
     {
         detachHostedEditor();
         noticeTicks = 0; // it may name a knob of the previous plugin
@@ -351,7 +364,7 @@ void FruitcaseEditor::attachHostedEditor()
 {
     auto* h = processor.getHosted();
     auto* peer = getPeer();
-    if (h == nullptr || peer == nullptr || hostedEditorOpen) return;
+    if (h == nullptr || h->isCrashed() || peer == nullptr || hostedEditorOpen) return;
 
     hostedEditorOpen = h->openEditor (peer->getNativeHandle());
     if (! hostedEditorOpen) return;

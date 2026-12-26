@@ -216,9 +216,16 @@ consequences:
   while held, the host outputs silence. FL plugins may suspend on one thread and resume on another
   (Harmor does during preset loads); a mutex there deadlocked Ableton on 2026-11-28.
 - **Crash containment.** Every call into the plugin runs under an SEH guard. On a fault the
-  plugin is marked crashed, never called again, outputs silence, and the UI says so. A crashed
+  plugin is marked crashed, never called again, outputs silence, and the UI offers to reload it. A crashed
   plugin is deliberately leaked (no DestroyObject/FreeLibrary), and its editor window is re-parented
-  to a hidden host window.
+  to a hidden host window. Its host object is leaked too (`retire()`): the plugin's timers go on and call it (Edison).
+- **Settings survive a crash.** `idle()` keeps a copy of the plugin's state, taken half a second after the last edit
+  (a click or key in the plugin's window, or a value set while the song is stopped). After a crash `saveState` returns
+  that copy. A plugin that pauses the audio to save (Edison) is only asked while the song is stopped.
+  `build\crashcheck.exe "<effect>"` tests this by crashing a real plugin on purpose.
+- **Only the GUI thread moves knobs.** `ProcessParam` may be called from the audio thread, but with `REC_UpdateControl` it changes
+  the window's controls while the GUI thread may be drawing them; that crashed Parametric EQ 2 and Edison under automation.
+  The audio thread sends only `REC_UpdateValue`; `idle()` sends `REC_UpdateControl` afterwards.
 - **Missing plugin or no FL Studio.** When a saved state names a plugin that isn't installed (or can't
   load, or the blob can't be parsed), nothing is hosted: the instrument is silent, the effect passes audio
   through, the editor says "FL plugin 'X' not found. Is FL Studio installed?", and the DAW gets the original

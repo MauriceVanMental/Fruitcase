@@ -41,7 +41,7 @@ private:
 
     juce::ComboBox picker;
     juce::TextButton presetButton { "Presets" }, prevButton { "<" }, nextButton { ">" }, saveButton { "Save" };
-    juce::TextButton updateButton, moreButton { "..." };
+    juce::TextButton updateButton, moreButton { "..." }, reloadButton { "Reload" };
     juce::TooltipWindow tooltips { this };
     int noticeTicks = 0;
     int knobMovesShown = 0;

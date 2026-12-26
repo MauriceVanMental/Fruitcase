@@ -114,8 +114,8 @@ flhost::HostCallbacks FruitcaseProcessor::makeCallbacks()
     };
     cb.crashed = [this] (const std::string& what) {
         juce::MessageManager::callAsync ([this, msg = juce::String (what)] {
-            lastError = "The FL plugin crashed and was switched off to protect your session (" + msg
-                      + "). Save your project, then pick the plugin again to reload it.";
+            if (! hasCrashed()) return; // reloaded meanwhile
+            lastError = getLoadedId() + " " + msg;
             sendChangeMessage();
         });
     };
@@ -177,9 +177,31 @@ bool FruitcaseProcessor::loadPlugin (const flhost::FlPluginEntry& entry, const s
     return true;
 }
 
+bool FruitcaseProcessor::reloadCrashed()
+{
+    if (! hasCrashed() || ! hostedEntry) return false;
+    const auto entry = *hostedEntry;
+    const auto settings = hosted->saveState();
+    const auto name = presetName;
+    auto chunks = carriedChunks;
+    pendingMap.assign (slotParam.begin(), slotParam.end()); // the DAW's automation stays on the same knobs
+    if (! loadPlugin (entry, &settings))
+    {
+        pendingMap.clear();
+        return false;
+    }
+    {
+        const juce::ScopedLock sl (hostLock);
+        carriedChunks = std::move (chunks);
+    }
+    selectPresetByName (name);
+    sendChangeMessage();
+    return true;
+}
+
 void FruitcaseProcessor::unloadPlugin()
 {
-    std::unique_ptr<flhost::HostedPlugin> old;
+    flhost::HostedPluginPtr old;
     {
         const juce::ScopedLock sl (hostLock);
         std::swap (old, hosted);
@@ -260,7 +282,7 @@ int FruitcaseProcessor::assignSlot (int p, float valueBefore)
 bool FruitcaseProcessor::loadPreset (int index)
 {
     jassert (juce::MessageManager::existsAndIsCurrentThread());
-    if (! hosted || index < 0 || index >= (int) presets.size()) return false;
+    if (! hosted || hosted->isCrashed() || index < 0 || index >= (int) presets.size()) return false;
 
     const auto& preset = presets[(size_t) index];
     std::ifstream f (preset.file, std::ios::binary);

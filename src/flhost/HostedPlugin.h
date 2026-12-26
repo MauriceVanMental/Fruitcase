@@ -57,6 +57,10 @@ struct HostCallbacks
 constexpr float voiceKeyCents (int midiNote) { return (float) (midiNote * 100); }
 constexpr float voicePitchCents (int midiNote) { return (float) ((midiNote - 60) * 100); }
 
+class HostedPlugin;
+struct RetirePlugin { void operator() (HostedPlugin*) const; };
+using HostedPluginPtr = std::unique_ptr<HostedPlugin, RetirePlugin>;
+
 class HostedPlugin
 {
 public:
@@ -64,10 +68,12 @@ public:
 
     // Loads an FL plugin DLL. `flInstallDir` is the FL Studio folder (for the plugin's data files).
     // Call from the GUI/message thread. Returns nullptr and sets `error` on failure.
-    static std::unique_ptr<HostedPlugin> load (const std::filesystem::path& dll,
-                                               const std::filesystem::path& flInstallDir,
-                                               HostCallbacks callbacks,
-                                               std::string* error = nullptr);
+    static HostedPluginPtr load (const std::filesystem::path& dll, const std::filesystem::path& flInstallDir,
+                                 HostCallbacks callbacks, std::string* error = nullptr);
+
+    // Called instead of the destructor when the plugin is no longer needed. The timers and threads of a crashed plugin
+    // go on and call its host, so that one is never deleted.
+    virtual void retire() { delete this; }
 
     virtual const PluginInfo& info() const = 0;
 
@@ -109,6 +115,8 @@ public:
     virtual float paramNormalized (int index) const = 0;
 
     // --- state (GUI thread)
+    // A copy of the state is kept while the user works (refreshed by idle() after each edit). Once the plugin has
+    // crashed, saveState returns that copy, so a crash never empties a saved project.
     virtual std::vector<std::uint8_t> saveState() = 0;
     virtual bool restoreState (const std::vector<std::uint8_t>&) = 0;
 
@@ -123,6 +131,9 @@ public:
 
     // True once the plugin has faulted. It's then never called again; process() outputs silence.
     virtual bool isCrashed() const = 0;
+    virtual void simulateCrash() {} // diagnostics: a real fault inside the crash guard
 };
+
+inline void RetirePlugin::operator() (HostedPlugin* p) const { p->retire(); }
 
 } // namespace fruitcase::flhost

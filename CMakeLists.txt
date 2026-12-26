@@ -82,6 +82,15 @@ if(FRUITCASE_BUILD_PLUGINS)
 
     add_subdirectory(src/plugin)
 
+    if(WIN32)
+        # Crashes a real FL plugin on purpose and checks that its settings survive. Needs FL Studio, so not part of ctest.
+        add_executable(crashcheck tools/crashcheck/main.cpp)
+        # The plugin's code already contains JUCE; only its headers and settings are needed here.
+        target_include_directories(crashcheck PRIVATE src $<TARGET_PROPERTY:FruitcaseEffect,INCLUDE_DIRECTORIES>)
+        target_compile_definitions(crashcheck PRIVATE $<TARGET_PROPERTY:FruitcaseEffect,COMPILE_DEFINITIONS>)
+        target_link_libraries(crashcheck PRIVATE FruitcaseEffect fruitcase_state fruitcase_flhost)
+    endif()
+
     if(FRUITCASE_BUILD_TESTS)
         # ctest runs only the offline part; "update_tests --live" does a real check and download from GitHub.
         juce_add_console_app(update_tests PRODUCT_NAME update_tests)

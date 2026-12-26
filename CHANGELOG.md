@@ -4,6 +4,15 @@ All notable changes to Fruitcase. The format follows [Keep a Changelog](https://
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- When an FL plugin crashes, Fruitcase's window says so and has a Reload button, which starts the plugin again with its settings
+  from just before the crash. The window stayed black before, and the plugin couldn't be loaded again.
+
+### Fixed
+- A crashed FL plugin keeps its settings: saving the project after the crash stored the plugin without them, so it came back with
+  its default settings. Projects already saved that way can't be repaired, but the preset's name is still shown.
+- Automation could crash an FL plugin while its window was open (seen with Fruity Parametric EQ 2 and Edison).
+- Removing a crashed FL plugin could crash the DAW.
 
 ## [0.1.5] - 2026-12-25
 ### Fixed

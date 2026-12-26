@@ -15,12 +15,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -150,6 +153,9 @@ int main (int argc, char** argv)
     bool timing = false, setParams = false;
     std::string loadFile;
     bool aux = false; // --aux: a sidechain signal that goes on and off, and the extra outputs
+    bool saveWhileAutomating = false;
+    int automateSeconds = 0;
+    bool onScreen = false;
     std::vector<std::pair<int, float>> paramValues; // --param <index>=<0..1>
     bool withEditor = false, showPopups = false, newInstance = false, holdNote = false;
     for (int i = 1; i < argc; ++i)
@@ -169,6 +175,9 @@ int main (int argc, char** argv)
         else if (a == "--note" && i + 1 < argc) testNote = std::atoi (argv[++i]); // MIDI note to play (default 60)
         else if (a == "--set-params") setParams = true; // each at 0, 0.5 and 1, as DAW automation does
         else if (a == "--aux") aux = true;
+        else if (a == "--automate" && i + 1 < argc) automateSeconds = std::atoi (argv[++i]); // all parameters, from an audio thread
+        else if (a == "--and-save") saveWhileAutomating = true; // with --automate: save the state again and again
+        else if (a == "--on-screen") onScreen = true; // the editor's window is really painted
         else if (a == "--param" && i + 1 < argc)
         {
             const std::string p = argv[++i];
@@ -268,7 +277,7 @@ int main (int argc, char** argv)
     {
         // Open the editor in an off-screen window, as a DAW would, and let it settle for a second.
         editorParent = CreateWindowExW (WS_EX_TOOLWINDOW, L"STATIC", L"flprobe editor", WS_POPUP | WS_VISIBLE,
-                                        -4000, -4000, 1200, 900, nullptr, nullptr, GetModuleHandleW (nullptr), nullptr);
+                                        onScreen ? 40 : -4000, onScreen ? 40 : -4000, 1200, 900, nullptr, nullptr, GetModuleHandleW (nullptr), nullptr);
         std::printf ("editor: %s\n", plug->openEditor (editorParent) ? "open" : "not opened");
         for (int i = 0; i < 33; ++i) { plug->idle(); pump(); Sleep (30); patchImports(); }
     }
@@ -306,19 +315,49 @@ int main (int argc, char** argv)
     if (setParams)
     {
         // A value set from the DAW must read back about the same (stepped parameters round it).
-        int ok = 0, off = 0, unreadable = 0;
+        // Set from another thread, as a DAW's audio thread does, with the window's knobs following later.
+        const auto set = [&] (int i, float v) { std::thread ([&] { plug->setParamNormalized (i, v); }).join(); };
+        int ok = 0, off = 0, unreadable = 0, knobChangedValue = 0;
         for (int i = 0; i < plug->numParams(); ++i)
         {
             const float before = plug->paramNormalized (i);
             if (before < 0.0f) { ++unreadable; continue; }
             float got[3];
             const float want[3] = { 0.0f, 0.5f, 1.0f };
-            for (int k = 0; k < 3; ++k) { plug->setParamNormalized (i, want[k]); got[k] = plug->paramNormalized (i); }
-            plug->setParamNormalized (i, before);
+            for (int k = 0; k < 3; ++k)
+            {
+                set (i, want[k]);
+                got[k] = plug->paramNormalized (i);
+                if (k == 1) { plug->idle(); knobChangedValue += std::abs (plug->paramNormalized (i) - got[k]) > 0.001f ? 1 : 0; }
+            }
+            set (i, before);
             const bool good = got[0] < 0.01f && got[2] > 0.99f && got[1] <= got[2] && std::abs (plug->paramNormalized (i) - before) < 0.02f;
             good ? ++ok : ++off;
         }
-        std::printf ("set-params: %d ok, %d off, %d unreadable\n", ok, off, unreadable);
+        // The value alone must do everything: during an export the knobs may not follow for a long time.
+        std::vector<float> before;
+        for (int i = 0; i < plug->numParams(); ++i) before.push_back (plug->paramNormalized (i));
+        for (int i = 0; i < (int) before.size(); ++i) if (before[(size_t) i] >= 0.0f) set (i, before[(size_t) i] < 0.5f ? 0.7f : 0.3f);
+        const auto valuesOnly = plug->saveState();
+        std::vector<float> values;
+        for (int i = 0; i < plug->numParams(); ++i) values.push_back (plug->paramNormalized (i));
+        plug->idle();
+        const auto withKnobs = plug->saveState();
+        for (size_t i = 0; i < std::min (valuesOnly.size(), withKnobs.size()); i += 4)
+            if (std::memcmp (&valuesOnly[i], &withKnobs[i], std::min<size_t> (4, std::min (valuesOnly.size(), withKnobs.size()) - i)) != 0)
+            {
+                std::int32_t a = 0, b = 0;
+                std::memcpy (&a, &valuesOnly[i], 4);
+                std::memcpy (&b, &withKnobs[i], 4);
+                std::printf ("  state byte %zu: %d -> %d\n", i, a, b);
+            }
+        for (int i = 0; i < (int) values.size(); ++i)
+            if (values[(size_t) i] != plug->paramNormalized (i))
+                std::printf ("  parameter %d %s: %.5f -> %.5f\n", i, plug->paramName (i).c_str(), values[(size_t) i], plug->paramNormalized (i));
+        std::printf ("knobs moved: state %s\n", plug->saveState() == valuesOnly ? "unchanged" : plug->saveState() == plug->saveState() ? "DIFFERS" : "never the same twice");
+        for (int i = 0; i < (int) before.size(); ++i) if (before[(size_t) i] >= 0.0f) set (i, before[(size_t) i]);
+        plug->idle();
+        std::printf ("set-params: %d ok, %d off, %d unreadable, %d changed when their knob moved\n", ok, off, unreadable, knobChangedValue);
     }
 
     if (! loadFile.empty()) { plug->loadFile (loadFile); pump(); plug->idle(); pump(); }
@@ -433,6 +472,54 @@ int main (int argc, char** argv)
             if (info.isGenerator) plug->noteOff (testNote, 0);
             std::printf ("  preset %2d %-30s peak %.4f%s\n", k, presets[(size_t) k].name.c_str(), pk, plug->isCrashed() ? "  CRASHED" : "");
         }
+    }
+
+    if (automateSeconds > 0)
+    {
+        // As in a DAW: one thread renders and applies automation while the GUI thread runs the editor and reads values.
+        std::atomic<bool> stop { false };
+        std::atomic<int> blocks { 0 }, paused { 0 };
+        int saves = 0;
+        double slowest = 0.0;
+        std::thread audio ([&] {
+            std::vector<float> l (block, 0.1f), r (block, 0.1f), ol (block), or_ (block);
+            const float* in[] = { l.data(), r.data() };
+            float* out[] = { ol.data(), or_.data() };
+            flhost::Transport t;
+            t.playing = true;
+            for (int b = 0; ! stop && ! plug->isCrashed(); ++b)
+            {
+                t.ppqPosition = std::fmod (b * (double) block / sr * t.tempo / 60.0, 16.0); // a four-bar loop
+                plug->setTransport (t);
+                for (int i = 0; i < plug->numParams(); ++i)
+                    if ((b + i) % 3 == 0) plug->setParamNormalized (i, (float) (0.5 + 0.5 * std::sin (b * 0.05 + i)));
+                if (! plug->waitUntilReady (block)) ++paused; // Fruitcase would skip this block
+                plug->process (info.isGenerator ? nullptr : in, out, 2, block);
+                blocks = b;
+                Sleep (1);
+            }
+        });
+        const auto end = GetTickCount64() + (ULONGLONG) automateSeconds * 1000;
+        while (GetTickCount64() < end && ! plug->isCrashed())
+        {
+            plug->idle();
+            for (int i = 0; i < plug->numParams(); ++i) plug->paramNormalized (i);
+            if (editorParent != nullptr) RedrawWindow (editorParent, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+            pump();
+            if (saveWhileAutomating && ++saves % 20 == 0) // far more often than Fruitcase does while the user edits
+            {
+                LARGE_INTEGER f, a, z;
+                QueryPerformanceFrequency (&f);
+                QueryPerformanceCounter (&a);
+                plug->saveState();
+                QueryPerformanceCounter (&z);
+                slowest = std::max (slowest, (double) (z.QuadPart - a.QuadPart) * 1000.0 / (double) f.QuadPart);
+            }
+            Sleep (5);
+        }
+        stop = true;
+        audio.join();
+        std::printf ("automate: %d blocks, %d paused, %d saves, slowest %.1f ms%s\n", blocks.load(), paused.load(), saves / 20, slowest, plug->isCrashed() ? "  CRASHED" : ", ok");
     }
 
     // Render: input (for effects) is a 220 Hz sine; generators get a C5 note at 0.25 s for 1 s, then release.

@@ -588,10 +588,28 @@ struct Voice
 // unhandled Delphi exception, ...), the host marks it crashed, stops calling it and outputs
 // silence, so the DAW keeps running.
 using Thunk = void (*) (void*);
-DWORD sehInvoke (Thunk fn, void* ctx)
+int noteFault (const EXCEPTION_POINTERS* e, void*& address)
+{
+    address = e->ExceptionRecord->ExceptionAddress;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+DWORD sehInvoke (Thunk fn, void* ctx, void*& address)
 {
     __try { fn (ctx); return 0; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return GetExceptionCode(); }
+    __except (noteFault (GetExceptionInformation(), address)) { return GetExceptionCode(); }
+}
+
+// "Gross Beat_x64.dll+0x1234", so a crash message says where it happened.
+std::string describeAddress (void* address)
+{
+    HMODULE m = nullptr;
+    char path[MAX_PATH] {}, text[MAX_PATH + 32];
+    if (! GetModuleHandleExW (GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) address, &m)
+        || GetModuleFileNameA (m, path, MAX_PATH - 1) == 0)
+        return "unknown code";
+    const char* slash = std::strrchr (path, '\\');
+    std::snprintf (text, sizeof text, "%s+0x%llx", slash ? slash + 1 : path, (unsigned long long) ((char*) address - (char*) m));
+    return text;
 }
 
 // --- mix gate ---------------------------------------------------------------------------------
@@ -604,6 +622,7 @@ public:
     void lock()
     {
         holds.fetch_add (1);
+        total.fetch_add (1);
         if (GetCurrentThreadId() == renderThread.load()) return;
         const auto t0 = GetTickCount64();
         while (rendering.load() && GetTickCount64() - t0 < 250) SwitchToThread();
@@ -627,6 +646,7 @@ public:
         rendering.store (false);
     }
     int heldCount() const { return holds.load(); }
+    int timesHeld() const { return total.load(); }
 
     // Audio thread: gives a hold up to maxMs to end. Returns the time left, 0 if it's still held.
     double waitUntilFree (double maxMs) const
@@ -646,7 +666,7 @@ public:
     }
 
 private:
-    std::atomic<int> holds { 0 };
+    std::atomic<int> holds { 0 }, total { 0 };
     std::atomic<bool> rendering { false };
     std::atomic<DWORD> renderThread { 0 };
 };
@@ -792,6 +812,7 @@ public:
     {
         progPath = (flDir / "").string(); // trailing separator
         sharedPath = (flDir / "Shared" / "").string();
+        for (auto& k : knobToMove) k = -1;
         host.HostVersion = fileVersionAsHostVersion (flDir / "FL64.exe");
         // Delphi plugins treat AppHandle as Application.Handle: a (hidden) top-level window they
         // parent their own windows to. Give each instance its own invisible window.
@@ -801,15 +822,19 @@ public:
         buildWaveTables();
     }
 
+    void retire() override
+    {
+        if (! crashed.load()) { delete this; return; }
+        // Don't touch a crashed plugin again: destroying or unloading it could fault again. It and this object are
+        // leaked on purpose: its timers still run and call the host (Edison), which must exist but tells nobody.
+        closeEditor();
+        callbacks = {};
+        callbacks.messageBox = [] (const std::string&, const std::string&, int) { return IDCANCEL; };
+    }
+
     ~WinHostedPlugin() override
     {
-        if (crashed.load())
-        {
-            // Don't touch a crashed plugin again: destroying or unloading it could fault again.
-            // Its memory is leaked on purpose so the DAW stays alive.
-            if (appWindow != nullptr) ShowWindow (appWindow, SW_HIDE);
-            return;
-        }
+        if (crashed.load()) return; // crashed while starting
         if (plug != nullptr)
         {
             closeEditor();
@@ -1236,7 +1261,13 @@ public:
     void setParamNormalized (int index, float v) override
     {
         const int midi = (int) std::lround (std::clamp ((double) v, 0.0, 1.0) * fromMidiMax);
-        FC_GUARD ("ProcessParam", plug->ProcessParam (index, midi, REC_FromMIDI | REC_UpdateValue | REC_UpdateControl));
+        // Only the GUI thread may move the knob in the plugin's window: done from the audio thread while the window
+        // draws, it crashed Parametric EQ 2 and Edison. The knob follows in the next idle().
+        const bool gui = GetCurrentThreadId() == guiThread;
+        FC_GUARD ("ProcessParam", plug->ProcessParam (index, midi, REC_FromMIDI | REC_UpdateValue | (gui ? REC_UpdateControl : 0)));
+        if (index >= 0 && index < (int) knobToMove.size()) knobToMove[(size_t) index] = gui ? -1 : midi;
+        if (! gui) knobsToMove = true;
+        if (! transport.playing) stateChanged(); // while playing it's automation, which the DAW keeps itself
     }
 
     bool paramIsFloat (int index) const override
@@ -1276,16 +1307,82 @@ public:
 
     std::vector<std::uint8_t> saveState() override
     {
+        ++savesRunning;
         MemoryStream s;
-        FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, TRUE));
-        return std::move (s.data);
+        const bool ok = FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, TRUE));
+        --savesRunning;
+        const std::lock_guard<std::mutex> l (goodStateLock);
+        if (ok) goodState = std::move (s.data);
+        return goodState;
+    }
+
+    void moveKnobs()
+    {
+        if (! knobsToMove.exchange (false)) return;
+        for (int i = 0; i < std::min (numParamsOverride, (int) knobToMove.size()); ++i)
+            if (const int midi = knobToMove[(size_t) i].exchange (-1); midi >= 0)
+                FC_GUARD ("ProcessParam", plug->ProcessParam (i, midi, REC_FromMIDI | REC_UpdateControl));
+    }
+
+    void stateChanged()
+    {
+        changedMs = GetTickCount64();
+        unsavedChange = true;
+    }
+
+    // The user is clicking or typing in the plugin's window, or in a menu or dialog it opened. Edits that aren't
+    // parameters (Gross Beat's envelopes) aren't reported by the plugin, so any such click counts as a change.
+    bool userIsEditing() const
+    {
+        if (! editorOpen) return false;
+        const HWND editor = (HWND) plug->EditorHandle;
+        const auto ours = [&] (HWND h) {
+            if (h == nullptr || GetWindowThreadProcessId (h, nullptr) != GetCurrentThreadId()) return false;
+            wchar_t name[16] {};
+            GetClassNameW (h, name, 16);
+            return h == editor || IsChild (editor, h) || GetAncestor (h, GA_ROOTOWNER) == appWindow || wcscmp (name, L"#32768") == 0; // a menu
+        };
+        if (GetKeyState (VK_LBUTTON) < 0 || GetKeyState (VK_RBUTTON) < 0 || GetKeyState (VK_MBUTTON) < 0)
+        {
+            POINT p {};
+            GetCursorPos (&p);
+            return ours (GetCapture()) || ours (WindowFromPoint (p));
+        }
+        BYTE keys[256] {};
+        return ours (GetFocus()) && GetKeyboardState (keys) && std::any_of (keys + 8, keys + 256, [] (BYTE k) { return (k & 0x80) != 0; });
+    }
+
+    // Refreshes the copy of the state half a second after the last edit, never during a drag or an export. A plugin
+    // that's slow to save is asked less often.
+    void keepGoodState()
+    {
+        if (crashed.load() || offline || savesRunning.load() > 0) return;
+        if (userIsEditing()) { stateChanged(); return; }
+        const auto now = GetTickCount64();
+        if (! unsavedChange || now - changedMs < 500 || now < nextKeepMs) return;
+        if (savingPausesAudio && transport.playing) return; // Edison: wait until the song stops
+        unsavedChange = false;
+        const int held = host.gate.timesHeld();
+        LARGE_INTEGER freq, start, end;
+        QueryPerformanceFrequency (&freq);
+        QueryPerformanceCounter (&start);
+        saveState();
+        QueryPerformanceCounter (&end);
+        const double ms = (double) (end.QuadPart - start.QuadPart) * 1000.0 / (double) freq.QuadPart;
+        savingPausesAudio = host.gate.timesHeld() != held && ms > 1.0; // the audio thread waits out a pause of up to 2 ms
+        nextKeepMs = GetTickCount64() + (ULONGLONG) std::max (1000.0, ms * 50.0);
     }
 
     bool restoreState (const std::vector<std::uint8_t>& data) override
     {
         MemoryStream s (data);
         allNotesOff();
-        FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, FALSE));
+        const auto keep = [&] { const std::lock_guard<std::mutex> l (goodStateLock); goodState = data; };
+        // A project's state is kept even if the plugin crashes on it; a preset replaces the copy only if it loads.
+        bool first = false;
+        { const std::lock_guard<std::mutex> l (goodStateLock); first = goodState.empty(); }
+        if (first) keep();
+        if (FC_GUARD ("SaveRestoreState", plug->SaveRestoreState (&s, FALSE))) keep();
         sendRouting();
         return true;
     }
@@ -1308,10 +1405,12 @@ public:
         allNotesOff();
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_LoadFile, 0, (intptr_t) path.c_str()));
         sendRouting();
+        stateChanged();
     }
 
     bool openEditor (void* parent) override
     {
+        if (crashed.load()) return false; // its window would stay black
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent));
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetEnabled, 0, 1)); // as Fruit2Live does, for the window's piano
         FC_GUARD ("Dispatcher", plug->Dispatcher (FPD_SetFocus, 0, 1));
@@ -1329,8 +1428,12 @@ public:
             // window never sends messages into the crashed plugin.
             if (plug != nullptr && plug->EditorHandle != nullptr)
             {
-                ShowWindow ((HWND) plug->EditorHandle, SW_HIDE);
-                SetParent ((HWND) plug->EditorHandle, appWindow);
+                auto park = [this] {
+                    ShowWindow ((HWND) plug->EditorHandle, SW_HIDE);
+                    SetParent ((HWND) plug->EditorHandle, appWindow);
+                };
+                void* where = nullptr;
+                sehInvoke ([] (void* p) { (*static_cast<decltype (park)*> (p))(); }, &park, where); // its window code may fault again
             }
             editorOpen = false;
             return;
@@ -1372,7 +1475,9 @@ public:
     void idle() override
     {
         returnKeyboardFocus();
+        moveKnobs();
         if (wantIdle) FC_GUARD ("Idle", plug->Idle_Public());
+        keepGoodState();
     }
 
     int latencySamples() const override { return latency; }
@@ -1380,7 +1485,11 @@ public:
 
     // --- called by Host
     intptr_t hostDispatcher (intptr_t id, intptr_t index, intptr_t value);
-    void onParamChanged (int index) { if (callbacks.paramChangedByPlugin) callbacks.paramChangedByPlugin (index); }
+    void onParamChanged (int index)
+    {
+        if (! transport.playing) stateChanged(); // while playing, clicks in the window are what counts (userIsEditing)
+        if (callbacks.paramChangedByPlugin) callbacks.paramChangedByPlugin (index);
+    }
     void onVoiceKill (intptr_t tag, bool killHandle)
     {
         if (tag < 1 || tag > kMaxVoices) return;
@@ -1540,6 +1649,7 @@ private:
 
 public:
     bool isCrashed() const override { return crashed.load(); }
+    void simulateCrash() override { FC_GUARD ("a simulated crash", RaiseException (EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr)); }
 
 private:
     template <typename F>
@@ -1547,17 +1657,27 @@ private:
     {
         if (crashed.load()) return false;
         using Fn = std::remove_reference_t<F>;
-        const DWORD code = sehInvoke ([] (void* p) { (*static_cast<Fn*> (p))(); }, (void*) &f);
+        void* where = nullptr;
+        const DWORD code = sehInvoke ([] (void* p) { (*static_cast<Fn*> (p))(); }, (void*) &f, where);
         if (code == 0) return true;
         crashed.store (true);
-        char buf[160];
-        std::snprintf (buf, sizeof buf, "plugin crashed in %s (exception 0x%08lx); it has been disabled", what, code);
+        char buf[480];
+        std::snprintf (buf, sizeof buf, "crashed in %s, exception 0x%08lx at %s", what, code, describeAddress (where).c_str());
         if (callbacks.log) callbacks.log (buf);
         if (callbacks.crashed) callbacks.crashed (buf);
         return false;
     }
 
     mutable std::atomic<bool> crashed { false };
+
+    // The last state the plugin saved or loaded without a crash (see saveState).
+    std::mutex goodStateLock;
+    std::vector<std::uint8_t> goodState;
+    std::atomic<int> savesRunning { 0 };
+    std::atomic<bool> unsavedChange { true }; // a new plugin: its first copy is taken by the first idle calls
+    std::atomic<ULONGLONG> changedMs { 0 };
+    ULONGLONG nextKeepMs = 0;
+    bool savingPausesAudio = false;
 
     struct TagObject { void* const* vtbl; std::uint8_t zeros[1024]; };
     TagObject tagObject { nullobj::vtable().data(), {} };
@@ -1590,6 +1710,10 @@ private:
     double pauseWaitLeft = 0.0; // ms the current block may still wait for a pause to end
     bool longPause = false;     // the last wait ran out
     TTimeSigInfo timeSig {};
+
+    const DWORD guiThread = GetCurrentThreadId(); // plugins are loaded on it
+    std::array<std::atomic<int>, 8192> knobToMove; // by parameter: a value set by another thread, -1 = none
+    std::atomic<bool> knobsToMove { false };
 
     std::vector<float> scratch;
     std::array<std::vector<float>, AuxAudio::kInputs> auxIn;   // interleaved, valid during a render
@@ -1774,8 +1898,8 @@ intptr_t WinHostedPlugin::hostDispatcher (intptr_t id, intptr_t index, intptr_t 
 
 } // namespace
 
-std::unique_ptr<HostedPlugin> HostedPlugin::load (const fs::path& dll, const fs::path& flInstallDir,
-                                                  HostCallbacks callbacks, std::string* error)
+HostedPluginPtr HostedPlugin::load (const fs::path& dll, const fs::path& flInstallDir,
+                                    HostCallbacks callbacks, std::string* error)
 {
     // Let the plugin find its own dependencies (its folder, FL's Shared folder) without changing
     // the DAW's global DLL search path more than adding FL's Shared directory.
@@ -1792,8 +1916,9 @@ std::unique_ptr<HostedPlugin> HostedPlugin::load (const fs::path& dll, const fs:
 
     dragfiles::install (m);
 
-    auto p = std::make_unique<WinHostedPlugin> (m, flInstallDir, std::move (callbacks));
-    if (! p->create (error)) return nullptr;
+    auto* w = new WinHostedPlugin (m, flInstallDir, std::move (callbacks));
+    HostedPluginPtr p (w);
+    if (! w->create (error)) return nullptr;
     return p;
 }
 
